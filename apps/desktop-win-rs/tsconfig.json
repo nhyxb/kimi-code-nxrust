@@ -1,0 +1,25 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "paths": {
+      "@moonshot-ai/kap-server": ["../../packages/kap-server/src/index.ts"],
+      "@moonshot-ai/kimi-code-sdk": ["../../packages/node-sdk/src/index.ts"],
+      "@moonshot-ai/agent-core-v2/*": ["../../packages/agent-core-v2/src/*"],
+      "@moonshot-ai/app-core/*": ["../../packages/app-core/src/*"]
+    }
+  },
+  "include": [
+    "bridge/**/*.ts",
+    "theme/**/*.ts",
+    "theme/**/*.d.ts",
+    "sidecar/**/*.ts"
+  ]
+}

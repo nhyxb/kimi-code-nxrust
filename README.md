@@ -1,4 +1,14 @@
-# Kimi Code CLI
+# Kimi Code CLI & Windows Rust Desktop (Fork)
+
+> **Windows Rust 重构版 (`desktop-win-rs`)**：本 Fork 在完全不侵入上游源码的前提下，于 [`apps/desktop-win-rs/`](./apps/desktop-win-rs/README.md) 中使用 **Rust + Tauri v2 + WebView2 + 原生 Win32 API（DWM Mica/Acrylic、Job Object、ConPTY、截屏枚举）** 重构了 Kimi Code Desktop Windows 客户端，并深度定制了融入 Kimi 娘多场景交互的 **「Prism Sonata（棱镜奏鸣曲）」** 主题（双乐章 + 棱镜光谱折射 + 钢琴键微交互 + 星月五线谱动态画布 + 主题工坊 `Alt+Shift+T`）。
+>
+> 详细文档、构建方式与更多截图见 **[`apps/desktop-win-rs/README.md`](./apps/desktop-win-rs/README.md)** · 上游无冲突同步指南见 **[`apps/desktop-win-rs/UPSTREAM_SYNC.md`](./apps/desktop-win-rs/UPSTREAM_SYNC.md)**。
+>
+> ![Kimi Code Windows Rust — Prism Sonata Theme](./apps/desktop-win-rs/docs/screenshots/prism-atelier-companion.png)
+
+---
+
+## Kimi Code CLI (Upstream)
 
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Docs](https://img.shields.io/badge/docs-online-blue)](https://moonshotai.github.io/kimi-code/en/) <br>
 [Documentation](https://moonshotai.github.io/kimi-code/en/) · [Issues](https://github.com/MoonshotAI/kimi-code/issues) · [中文](README.zh-CN.md)

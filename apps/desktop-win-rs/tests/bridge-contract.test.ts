@@ -6,8 +6,10 @@ import { parseSync } from 'oxc-parser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EMPTY_BROWSER_STATE } from '../../desktop/src/shared/browser';
+import { isBrowserDataSnapshot } from '../../desktop/src/shared/browser-data';
+import { asBrowserSiteInfo } from '../../desktop/src/shared/browser-sites';
 import type { QuitBlockReason, QuitConfirmDetails } from '../../desktop/src/shared/quit-confirm';
-import { createBrowserBridge } from '../bridge/browserBridge';
+import { createBrowserBridge, createDefaultBrowserData } from '../bridge/browserBridge';
 import { createKimiDesktopBridge, installKimiDesktopBridge } from '../bridge/index';
 import type { PrismDesktopExtension, PrismThemeConfig, RuntimeConfigSnapshot } from '../bridge/prismBridge';
 import { DEFAULT_PRISM_THEME_CONFIG, createPrismBridge } from '../bridge/prismBridge';
@@ -1205,9 +1207,18 @@ describe('browserBridge', () => {
   });
 
   it('updates a site permission and returns the site record', async () => {
-    const site = { origin: 'https://example.com', permissions: { camera: 'allow' }, cookieCount: 3 };
+    const site = {
+      origin: 'https://example.com',
+      lastVisitedAt: 1700000000000,
+      permissions: { camera: 'allow' },
+      autoplay: 'default',
+      sound: 'default',
+      cookieCount: 3,
+    };
     runtime.invoke.mockResolvedValueOnce(site);
-    await expect(bridge.browserSetSitePermission('https://example.com', 'camera', 'allow')).resolves.toEqual(site);
+    const result = await bridge.browserSetSitePermission('https://example.com', 'camera', 'allow');
+    expect(result).toEqual(site);
+    expect(asBrowserSiteInfo(result)).not.toBeNull();
     expect(runtime.invoke).toHaveBeenCalledExactlyOnceWith('browser_set_site_permission', {
       origin: 'https://example.com',
       permission: 'camera',
@@ -1215,14 +1226,62 @@ describe('browserBridge', () => {
     });
   });
 
-  it('answers with a default site record when the shell rejects the permission change', async () => {
+  it('answers with a schema-valid default site record when the shell rejects the permission change', async () => {
     runtime.invoke.mockRejectedValueOnce(new Error('site store unavailable'));
-    await expect(bridge.browserSetSitePermission('https://example.com', 'camera', 'allow')).resolves.toEqual({
+    const fallback = await bridge.browserSetSitePermission('https://example.com', 'camera', 'allow');
+    expect(fallback).toEqual({
       origin: 'https://example.com',
+      lastVisitedAt: 0,
       permissions: {},
       autoplay: 'default',
       sound: 'default',
+      cookieCount: 0,
     });
+    expect(asBrowserSiteInfo(fallback)).not.toBeNull();
+  });
+
+  it('returns schema-valid browser data snapshots and wires settings commands', async () => {
+    const expected = {
+      ...createDefaultBrowserData(),
+      agentDownloads: { path: 'C:\\Users\\demo\\Downloads', custom: false, fallback: false, access: 'granted' as const },
+    };
+
+    runtime.invoke.mockResolvedValueOnce(expected);
+    const data = await bridge.browserGetData();
+    expect(isBrowserDataSnapshot(data)).toBe(true);
+    expect(data).toEqual(expected);
+    expect(runtime.invoke).toHaveBeenCalledWith('browser_get_data', undefined);
+
+    runtime.invoke.mockResolvedValueOnce(expected);
+    await expect(bridge.browserChooseAgentDownloadDirectory()).resolves.toEqual(expected);
+    expect(runtime.invoke).toHaveBeenCalledWith('browser_choose_agent_download_directory', undefined);
+
+    runtime.invoke.mockResolvedValueOnce(expected);
+    await expect(bridge.browserCheckDownloadsAccess()).resolves.toEqual(expected);
+    expect(runtime.invoke).toHaveBeenCalledWith('browser_check_downloads_access', undefined);
+
+    runtime.invoke.mockResolvedValueOnce(expected);
+    await expect(bridge.browserClearHistory()).resolves.toEqual(expected);
+    expect(runtime.invoke).toHaveBeenCalledWith('browser_clear_history', undefined);
+  });
+
+  it('normalizes legacy or malformed browser data payloads into a valid BrowserDataSnapshot', async () => {
+    runtime.invoke.mockResolvedValueOnce({
+      preferences: {
+        allowLocalPages: false,
+        agentDownloadDirectory: null,
+        agentDownloadsAccess: 'prompt',
+      },
+      historyCount: 0,
+      downloadCount: 0,
+      siteCount: 0,
+    });
+    const normalized = await bridge.browserGetData();
+    expect(isBrowserDataSnapshot(normalized)).toBe(true);
+    expect(normalized.history).toEqual([]);
+    expect(normalized.preferences.userAgentPresets).toEqual([]);
+    expect(normalized.preferences.customUserAgent).toBeNull();
+    expect(normalized.defaultUserAgent.length).toBeGreaterThan(0);
   });
 
   it('restores the browser panel sessions saved by the shell', async () => {
@@ -1471,31 +1530,66 @@ describe('without a Tauri runtime', () => {
       bridge: 'browser',
       member: 'browserGetSite',
       args: ['https://example.com'],
-      fallback: { origin: 'https://example.com', permissions: {}, autoplay: 'default', sound: 'default' },
+      fallback: {
+        origin: 'https://example.com',
+        lastVisitedAt: 0,
+        permissions: {},
+        autoplay: 'default',
+        sound: 'default',
+        cookieCount: 0,
+      },
     },
     {
       bridge: 'browser',
       member: 'browserSetSitePermission',
       args: ['https://example.com', 'camera', 'allow'],
-      fallback: { origin: 'https://example.com', permissions: {}, autoplay: 'default', sound: 'default' },
+      fallback: {
+        origin: 'https://example.com',
+        lastVisitedAt: 0,
+        permissions: {},
+        autoplay: 'default',
+        sound: 'default',
+        cookieCount: 0,
+      },
     },
     {
       bridge: 'browser',
       member: 'browserSetSiteAutoplay',
       args: ['https://example.com', 'allow'],
-      fallback: { origin: 'https://example.com', permissions: {}, autoplay: 'default', sound: 'default' },
+      fallback: {
+        origin: 'https://example.com',
+        lastVisitedAt: 0,
+        permissions: {},
+        autoplay: 'default',
+        sound: 'default',
+        cookieCount: 0,
+      },
     },
     {
       bridge: 'browser',
       member: 'browserSetSiteSound',
-      args: ['https://example.com', 'allow'],
-      fallback: { origin: 'https://example.com', permissions: {}, autoplay: 'default', sound: 'default' },
+      args: ['https://example.com', 'on'],
+      fallback: {
+        origin: 'https://example.com',
+        lastVisitedAt: 0,
+        permissions: {},
+        autoplay: 'default',
+        sound: 'default',
+        cookieCount: 0,
+      },
     },
     {
       bridge: 'browser',
       member: 'browserClearSiteData',
       args: ['https://example.com'],
-      fallback: { origin: 'https://example.com', permissions: {}, autoplay: 'default', sound: 'default' },
+      fallback: {
+        origin: 'https://example.com',
+        lastVisitedAt: 0,
+        permissions: {},
+        autoplay: 'default',
+        sound: 'default',
+        cookieCount: 0,
+      },
     },
     { bridge: 'browser', member: 'browserGetPermissionRequests', args: [], fallback: [] },
     { bridge: 'browser', member: 'browserResolvePermissionRequest', args: [{}], fallback: false },
@@ -1506,12 +1600,7 @@ describe('without a Tauri runtime', () => {
       bridge: 'browser',
       member: 'browserGetData',
       args: [],
-      fallback: {
-        preferences: { allowLocalPages: false, agentDownloadDirectory: null, agentDownloadsAccess: 'prompt' },
-        historyCount: 0,
-        downloadCount: 0,
-        siteCount: 0,
-      },
+      fallback: createDefaultBrowserData(),
     },
     { bridge: 'browser', member: 'browserGetSessions', args: [], fallback: [] },
     { bridge: 'browser', member: 'browserSaveSessions', args: [[]], fallback: undefined },
@@ -1522,12 +1611,7 @@ describe('without a Tauri runtime', () => {
       bridge: 'browser',
       member: 'browserClearDownloads',
       args: [],
-      fallback: {
-        preferences: { allowLocalPages: false, agentDownloadDirectory: null, agentDownloadsAccess: 'prompt' },
-        historyCount: 0,
-        downloadCount: 0,
-        siteCount: 0,
-      },
+      fallback: createDefaultBrowserData(),
     },
     { bridge: 'browser', member: 'browserClose', args: ['browser-1'], fallback: undefined },
     { bridge: 'browser', member: 'browserSetBounds', args: ['browser-1', {}], fallback: undefined },

@@ -916,6 +916,45 @@ pub fn browser_update_preferences(svc: State<'_, RuntimeServices>, patch: Value)
 }
 
 #[tauri::command]
+pub async fn browser_choose_agent_download_directory(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+) -> Result<Value, String> {
+    let default_dir = svc.browser.current_agent_download_path();
+    let mut builder = app.dialog().file();
+    if !default_dir.is_empty() && std::path::Path::new(&default_dir).exists() {
+        builder = builder.set_directory(default_dir);
+    }
+    let (tx, rx) = tokio::sync::oneshot::channel::<Option<String>>();
+    builder.pick_folder(move |folder| {
+        let chosen = folder
+            .and_then(|p| p.into_path().ok())
+            .map(|pb| pb.to_string_lossy().into_owned());
+        let _ = tx.send(chosen);
+    });
+    if let Ok(Some(directory)) = rx.await {
+        return Ok(svc.browser.set_agent_download_directory(directory));
+    }
+    Ok(svc.browser.get_data_snapshot())
+}
+
+#[tauri::command]
+pub async fn browser_check_downloads_access(
+    svc: State<'_, RuntimeServices>,
+) -> Result<Value, String> {
+    let browser = Arc::clone(&svc.browser);
+    let snapshot = tokio::task::spawn_blocking(move || browser.check_downloads_access())
+        .await
+        .unwrap_or_else(|_| svc.browser.get_data_snapshot());
+    Ok(snapshot)
+}
+
+#[tauri::command]
+pub fn browser_clear_history(svc: State<'_, RuntimeServices>) -> Value {
+    svc.browser.clear_history()
+}
+
+#[tauri::command]
 pub fn browser_get_sites(svc: State<'_, RuntimeServices>) -> Vec<Value> {
     svc.browser.get_sites()
 }

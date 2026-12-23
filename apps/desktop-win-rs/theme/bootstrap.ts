@@ -8,7 +8,7 @@ import { AmbientStageController } from './ambientStage';
 import { PrismAtelierPanel } from './atelierPanel';
 import { KimiCompanionStage } from './companionStage';
 import { SonataAudioEngine } from './sonataAudio';
-import { TitlebarChromeController } from './titlebarChrome';
+import { hasActiveRunInDocument, TitlebarChromeController } from './titlebarChrome';
 import './prism-sonata.css';
 
 const STORAGE_KEY = 'kimi-winrs.prism-theme.v1';
@@ -131,7 +131,37 @@ function bootPrismSonata(): void {
       syncAll(currentConfig);
     });
 
+    const isPrismOwnedNode = (node: Node): boolean => {
+      const el = node instanceof Element ? node : node.parentElement;
+      return (
+        el !== null &&
+        el.closest('.prism-win-chrome, .prism-companion, .prism-atelier, .prism-ambient-stage') !== null
+      );
+    };
+
+    const syncRunningFromDom = (): boolean => {
+      const running = hasActiveRunInDocument(document);
+      if (running) {
+        if (currentConfig.companionMode === 'full') {
+          companion?.notifyStreaming();
+        }
+        chrome?.setRunningState(true, () => companion?.clearStreaming());
+      } else {
+        chrome?.setRunningState(false, () => companion?.clearStreaming());
+      }
+      return running;
+    };
+
     let lastPulseAt = 0;
+    let syncTimer: number | null = null;
+    const scheduleRunSync = (): void => {
+      if (syncTimer !== null) return;
+      syncTimer = window.setTimeout(() => {
+        syncTimer = null;
+        syncRunningFromDom();
+      }, 60);
+    };
+
     const streamObserver = new MutationObserver((mutations) => {
       if (
         !currentConfig.pianoRhythm &&
@@ -140,23 +170,58 @@ function bootPrismSonata(): void {
       ) {
         return;
       }
-      const now = Date.now();
-      if (now - lastPulseAt < 260) return;
+
+      let sawAppMutation = false;
+      let sawOutputMutation = false;
+      let sawDirectStreamingMutation = false;
+
       for (const m of mutations) {
-        const el = m.target instanceof HTMLElement ? m.target : m.target.parentElement;
-        if (el?.closest('.a-msg, .think.streaming, .working-indicator') !== null) {
-          lastPulseAt = now;
-          companion?.notifyStreaming();
-          chrome?.pulseRhythmKey(() => companion?.clearStreaming());
+        if (isPrismOwnedNode(m.target)) continue;
+        sawAppMutation = true;
+        const el = m.target instanceof Element ? m.target : m.target.parentElement;
+        if (el === null) continue;
+        if (el.closest('.think.streaming, .working-indicator:not(.idle)') !== null) {
+          sawOutputMutation = true;
+          sawDirectStreamingMutation = true;
           break;
         }
+        if (
+          (m.type === 'characterData' || m.addedNodes.length > 0) &&
+          el.closest('.a-msg') !== null
+        ) {
+          sawOutputMutation = true;
+        }
+      }
+
+      if (!sawAppMutation) return;
+      scheduleRunSync();
+
+      const now = Date.now();
+      if (!sawOutputMutation || now - lastPulseAt < 260) return;
+
+      if (hasActiveRunInDocument(document)) {
+        lastPulseAt = now;
+        if (currentConfig.companionMode === 'full') {
+          companion?.notifyStreaming();
+        }
+        chrome?.setRunningState(true, () => companion?.clearStreaming());
+        chrome?.lightRhythmKey();
+      } else if (sawDirectStreamingMutation) {
+        lastPulseAt = now;
+        if (currentConfig.companionMode === 'full') {
+          companion?.notifyStreaming();
+        }
+        chrome?.pulseRhythmKey(() => companion?.clearStreaming());
       }
     });
     streamObserver.observe(document.body, {
       childList: true,
       characterData: true,
+      attributes: true,
+      attributeFilter: ['class'],
       subtree: true,
     });
+    syncRunningFromDom();
   };
 
   if (document.readyState === 'loading') {

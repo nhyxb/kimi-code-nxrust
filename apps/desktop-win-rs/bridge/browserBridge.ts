@@ -1,28 +1,149 @@
 import type { BrowserBridge } from '../../desktop/src/main/ipc/bridge/browserBridge';
 import { EMPTY_BROWSER_STATE, type BrowserState } from '../../desktop/src/shared/browser';
-import type { BrowserDataSnapshot } from '../../desktop/src/shared/browser-data';
-import type { BrowserSiteInfo } from '../../desktop/src/shared/browser-sites';
+import { isBrowserAutoplay } from '../../desktop/src/shared/browser-autoplay';
+import {
+  isBrowserDataSnapshot,
+  type BrowserDataSnapshot,
+  type BrowserPreferences,
+} from '../../desktop/src/shared/browser-data';
+import { isBrowserSearchEngine } from '../../desktop/src/shared/browser-search';
+import {
+  asBrowserSiteInfo,
+  browserSiteOrigin,
+  type BrowserSiteInfo,
+} from '../../desktop/src/shared/browser-sites';
+import { isBrowserSound } from '../../desktop/src/shared/browser-sound';
+import {
+  browserUserAgentSavedPresetsFrom,
+  isBrowserCustomUserAgent,
+} from '../../desktop/src/shared/browser-user-agent';
 import { invokeTauri, invokeTauriFireAndForget, listenTauriEvent } from './tauriRuntime';
 
-function defaultSite(origin: string): BrowserSiteInfo {
+export const DEFAULT_BROWSER_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36';
+
+export const DEFAULT_BROWSER_PREFERENCES: BrowserPreferences = {
+  agentControl: true,
+  subagentControl: false,
+  agentLocalFiles: false,
+  searchEngine: 'google',
+  autoplay: 'block',
+  sound: 'muted',
+  askWhereToSave: true,
+  defaultZoomFactor: 1,
+  customUserAgent: null,
+  userAgentPresets: [],
+};
+
+export function createDefaultBrowserData(): BrowserDataSnapshot {
+  return {
+    history: [],
+    preferences: {
+      ...DEFAULT_BROWSER_PREFERENCES,
+      userAgentPresets: [],
+    },
+    defaultUserAgent: DEFAULT_BROWSER_USER_AGENT,
+  };
+}
+
+function defaultSite(urlOrOrigin: string): BrowserSiteInfo {
+  const origin = browserSiteOrigin(urlOrOrigin) ?? urlOrOrigin;
   return {
     origin,
+    lastVisitedAt: 0,
     permissions: {},
     autoplay: 'default',
     sound: 'default',
-  } as unknown as BrowserSiteInfo;
+    cookieCount: 0,
+  };
 }
 
-const DEFAULT_BROWSER_DATA = {
-  preferences: {
-    allowLocalPages: false,
-    agentDownloadDirectory: null,
-    agentDownloadsAccess: 'prompt',
-  },
-  historyCount: 0,
-  downloadCount: 0,
-  siteCount: 0,
-} as unknown as BrowserDataSnapshot;
+function normalizeBrowserDataSnapshot(candidate: unknown): BrowserDataSnapshot {
+  if (isBrowserDataSnapshot(candidate)) return candidate;
+  const fallback = createDefaultBrowserData();
+  if (candidate === null || typeof candidate !== 'object') return fallback;
+  const record = candidate as Record<string, unknown>;
+  const rawPrefs =
+    record['preferences'] !== null && typeof record['preferences'] === 'object'
+      ? (record['preferences'] as Record<string, unknown>)
+      : {};
+  const rawZoom = rawPrefs['defaultZoomFactor'];
+  const rawDir = rawPrefs['agentDownloadDirectory'];
+  const rawLimit = rawPrefs['agentDownloadLimitBytes'];
+  const preferences: BrowserPreferences = {
+    agentControl:
+      typeof rawPrefs['agentControl'] === 'boolean'
+        ? rawPrefs['agentControl']
+        : fallback.preferences.agentControl,
+    subagentControl:
+      typeof rawPrefs['subagentControl'] === 'boolean'
+        ? rawPrefs['subagentControl']
+        : fallback.preferences.subagentControl,
+    agentLocalFiles:
+      typeof rawPrefs['agentLocalFiles'] === 'boolean'
+        ? rawPrefs['agentLocalFiles']
+        : fallback.preferences.agentLocalFiles,
+    searchEngine: isBrowserSearchEngine(rawPrefs['searchEngine'])
+      ? rawPrefs['searchEngine']
+      : fallback.preferences.searchEngine,
+    autoplay: isBrowserAutoplay(rawPrefs['autoplay'])
+      ? rawPrefs['autoplay']
+      : fallback.preferences.autoplay,
+    sound: isBrowserSound(rawPrefs['sound']) ? rawPrefs['sound'] : fallback.preferences.sound,
+    askWhereToSave:
+      typeof rawPrefs['askWhereToSave'] === 'boolean'
+        ? rawPrefs['askWhereToSave']
+        : fallback.preferences.askWhereToSave,
+    defaultZoomFactor:
+      typeof rawZoom === 'number' && Number.isFinite(rawZoom) && rawZoom >= 0.5 && rawZoom <= 2
+        ? rawZoom
+        : fallback.preferences.defaultZoomFactor,
+    customUserAgent: isBrowserCustomUserAgent(rawPrefs['customUserAgent'])
+      ? rawPrefs['customUserAgent']
+      : null,
+    userAgentPresets: browserUserAgentSavedPresetsFrom(rawPrefs['userAgentPresets']),
+    ...(typeof rawDir === 'string' && rawDir.length > 0 && rawDir.length <= 4096
+      ? { agentDownloadDirectory: rawDir }
+      : {}),
+    ...(rawLimit === null ||
+    (typeof rawLimit === 'number' && Number.isSafeInteger(rawLimit) && rawLimit >= 1)
+      ? { agentDownloadLimitBytes: rawLimit }
+      : {}),
+  };
+  const merged: Record<string, unknown> = {
+    history: Array.isArray(record['history']) ? record['history'] : fallback.history,
+    defaultUserAgent:
+      typeof record['defaultUserAgent'] === 'string' && record['defaultUserAgent'].length > 0
+        ? record['defaultUserAgent']
+        : fallback.defaultUserAgent,
+    preferences,
+    ...(record['agentDownloads'] !== undefined ? { agentDownloads: record['agentDownloads'] } : {}),
+  };
+  return isBrowserDataSnapshot(merged) ? merged : fallback;
+}
+
+function normalizeSiteInfo(urlOrOrigin: string, candidate: unknown): BrowserSiteInfo {
+  const valid = asBrowserSiteInfo(candidate);
+  if (valid !== null) return valid;
+  const fallback = defaultSite(urlOrOrigin);
+  if (candidate === null || typeof candidate !== 'object') return fallback;
+  const record = candidate as Record<string, unknown>;
+  const merged = {
+    ...fallback,
+    ...record,
+    origin: typeof record['origin'] === 'string' ? record['origin'] : fallback.origin,
+    lastVisitedAt: typeof record['lastVisitedAt'] === 'number' ? record['lastVisitedAt'] : 0,
+    cookieCount:
+      typeof record['cookieCount'] === 'number' && Number.isInteger(record['cookieCount']) && record['cookieCount'] >= 0
+        ? record['cookieCount']
+        : 0,
+    permissions:
+      record['permissions'] !== null && typeof record['permissions'] === 'object'
+        ? record['permissions']
+        : {},
+  };
+  return asBrowserSiteInfo(merged) ?? fallback;
+}
 
 export function createBrowserBridge(): BrowserBridge {
   return {
@@ -71,9 +192,23 @@ export function createBrowserBridge(): BrowserBridge {
     browserShowAnnotation: async () => ({ located: false }),
     browserHideAnnotation: () => {},
     browserFocusChrome: async () => {},
-    browserGetSites: () => invokeTauri<BrowserSiteInfo[]>('browser_get_sites', undefined, []),
+    browserGetSites: async () => {
+      const sites = await invokeTauri<unknown[]>('browser_get_sites', undefined, []);
+      if (!Array.isArray(sites)) return [];
+      return sites
+        .map((entry) => {
+          const origin =
+            entry !== null && typeof entry === 'object' && typeof (entry as { origin?: unknown }).origin === 'string'
+              ? (entry as { origin: string }).origin
+              : '';
+          return origin === '' ? null : normalizeSiteInfo(origin, entry);
+        })
+        .filter((site): site is BrowserSiteInfo => site !== null);
+    },
     browserGetSite: (url) =>
-      invokeTauri<BrowserSiteInfo>('browser_get_site', { origin: url }, defaultSite(url)),
+      invokeTauri<unknown>('browser_get_site', { origin: url }, defaultSite(url)).then((raw) =>
+        normalizeSiteInfo(url, raw),
+      ),
     browserGetPermissionRequests: async () => [],
     browserResolvePermissionRequest: async () => false,
     onBrowserPermissionRequests: (cb) => listenTauriEvent('kimi:browser-permission-requests', cb),
@@ -81,43 +216,57 @@ export function createBrowserBridge(): BrowserBridge {
     browserAnswerPageDialog: async () => false,
     onBrowserPageDialogs: (cb) => listenTauriEvent('kimi:browser-page-dialogs', cb),
     browserSetSitePermission: (origin, permission, setting) =>
-      invokeTauri<BrowserSiteInfo>(
+      invokeTauri<unknown>(
         'browser_set_site_permission',
         { origin, permission, setting },
         defaultSite(origin),
-      ),
+      ).then((raw) => normalizeSiteInfo(origin, raw)),
     browserSetSiteAutoplay: (origin, setting) =>
-      invokeTauri<BrowserSiteInfo>(
+      invokeTauri<unknown>(
         'browser_set_site_autoplay',
         { origin, setting },
         defaultSite(origin),
-      ),
+      ).then((raw) => normalizeSiteInfo(origin, raw)),
     browserSetSiteSound: (origin, setting) =>
-      invokeTauri<BrowserSiteInfo>(
-        'browser_set_site_sound',
-        { origin, setting },
-        defaultSite(origin),
+      invokeTauri<unknown>('browser_set_site_sound', { origin, setting }, defaultSite(origin)).then(
+        (raw) => normalizeSiteInfo(origin, raw),
       ),
     browserClearSiteData: (origin) =>
-      invokeTauri<BrowserSiteInfo>('browser_clear_site_data', { origin }, defaultSite(origin)),
+      invokeTauri<unknown>('browser_clear_site_data', { origin }, defaultSite(origin)).then(
+        (raw) => normalizeSiteInfo(origin, raw),
+      ),
     browserGetSystemPermissionStates: async () => [],
     browserOpenSystemPermissionSettings: async () => {},
     browserGetData: () =>
-      invokeTauri<BrowserDataSnapshot>('browser_get_data', undefined, DEFAULT_BROWSER_DATA),
+      invokeTauri<unknown>('browser_get_data', undefined, createDefaultBrowserData()).then(
+        normalizeBrowserDataSnapshot,
+      ),
     browserUpdatePreferences: (patch) =>
-      invokeTauri<BrowserDataSnapshot>(
+      invokeTauri<unknown>(
         'browser_update_preferences',
         { patch },
-        DEFAULT_BROWSER_DATA,
-      ),
+        createDefaultBrowserData(),
+      ).then(normalizeBrowserDataSnapshot),
     browserChooseAgentDownloadDirectory: () =>
-      invokeTauri<BrowserDataSnapshot>('browser_get_data', undefined, DEFAULT_BROWSER_DATA),
+      invokeTauri<unknown>(
+        'browser_choose_agent_download_directory',
+        undefined,
+        createDefaultBrowserData(),
+      ).then(normalizeBrowserDataSnapshot),
     browserCheckDownloadsAccess: () =>
-      invokeTauri<BrowserDataSnapshot>('browser_get_data', undefined, DEFAULT_BROWSER_DATA),
+      invokeTauri<unknown>(
+        'browser_check_downloads_access',
+        undefined,
+        createDefaultBrowserData(),
+      ).then(normalizeBrowserDataSnapshot),
     browserClearHistory: () =>
-      invokeTauri<BrowserDataSnapshot>('browser_get_data', undefined, DEFAULT_BROWSER_DATA),
+      invokeTauri<unknown>('browser_clear_history', undefined, createDefaultBrowserData()).then(
+        normalizeBrowserDataSnapshot,
+      ),
     browserClearDownloads: () =>
-      invokeTauri<BrowserDataSnapshot>('browser_clear_downloads', undefined, DEFAULT_BROWSER_DATA),
+      invokeTauri<unknown>('browser_clear_downloads', undefined, createDefaultBrowserData()).then(
+        normalizeBrowserDataSnapshot,
+      ),
     browserOpenDownload: async () => false,
     browserGetDownloads: () => invokeTauri('browser_get_downloads', undefined, []),
     browserRemoveDownload: (id) => invokeTauri<boolean>('browser_remove_download', { id }, false),

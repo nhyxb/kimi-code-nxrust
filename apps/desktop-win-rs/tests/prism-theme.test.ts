@@ -9,7 +9,12 @@ import { PrismAtelierPanel } from '../theme/atelierPanel';
 import { applyPrismThemeToDocument, resolveEffectiveTheme } from '../theme/bootstrap';
 import { KimiCompanionStage } from '../theme/companionStage';
 import { SonataAudioEngine } from '../theme/sonataAudio';
-import { TitlebarChromeController } from '../theme/titlebarChrome';
+import {
+  hasActiveRunInDocument,
+  STREAMING_HOLD_MS,
+  STREAMING_LEAVE_MS,
+  TitlebarChromeController,
+} from '../theme/titlebarChrome';
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const themeCssPath = resolve(currentDir, '../theme/prism-sonata.css');
@@ -151,8 +156,13 @@ describe('PrismAtelierPanel interactions', () => {
 
 describe('TitlebarChromeController, AmbientStageController, and SonataAudioEngine', () => {
   afterEach(() => {
+    vi.useRealTimers();
     document.body.innerHTML = '';
-    document.documentElement.classList.remove('prism-streaming-active');
+    document.documentElement.classList.remove(
+      'custom-titlebar',
+      'prism-streaming-active',
+      'prism-streaming-leaving',
+    );
   });
 
   it('dispatches window controls, atelier toggle, and piano rhythm visibility', async () => {
@@ -188,6 +198,126 @@ describe('TitlebarChromeController, AmbientStageController, and SonataAudioEngin
 
     chrome.applyConfig({ ...DEFAULT_PRISM_THEME_CONFIG, variant: 'classic', pianoRhythm: true });
     expect(rhythmBar?.hidden).toBe(true);
+
+    chrome.destroy();
+  });
+
+  it('never intercepts sidebar single-clicks and never maximizes on double-click', () => {
+    document.documentElement.classList.add('custom-titlebar');
+    document.body.innerHTML = `
+      <div class="app custom-titlebar">
+        <header class="custom-titlebar">
+          <div class="custom-titlebar-safe">
+            <div class="custom-titlebar-brand">Kimi Code</div>
+          </div>
+        </header>
+        <aside class="side custom-titlebar">
+          <div class="gh"><span class="gh-name">Project A</span></div>
+          <div class="se"><span class="t">Session 1</span></div>
+        </aside>
+      </div>
+    `;
+
+    const windowControl = vi.fn(async () => false);
+    const prism = createMockPrismExtension(windowControl);
+    const chrome = new TitlebarChromeController(prism, new SonataAudioEngine(), vi.fn());
+    chrome.mount(document.body);
+    windowControl.mockClear();
+
+    const sidebarSession = document.querySelector<HTMLElement>('.se')!;
+    const sidebarGroup = document.querySelector<HTMLElement>('.gh')!;
+    const titlebarHeader = document.querySelector<HTMLElement>('header.custom-titlebar')!;
+    const titlebarBrand = document.querySelector<HTMLElement>('.custom-titlebar-brand')!;
+
+    let clicked = 0;
+    sidebarSession.addEventListener('click', () => {
+      clicked += 1;
+    });
+
+    sidebarSession.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, detail: 1, clientX: 20, clientY: 120 }));
+    window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 1, clientX: 40, clientY: 140 }));
+    sidebarSession.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0, detail: 1 }));
+    sidebarSession.click();
+    expect(clicked).toBe(1);
+    expect(windowControl).not.toHaveBeenCalled();
+
+    sidebarGroup.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, detail: 2 }));
+    titlebarHeader.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, detail: 2 }));
+    titlebarHeader.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, button: 0, detail: 2 }));
+    expect(windowControl).not.toHaveBeenCalled();
+
+    titlebarHeader.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, detail: 1, clientX: 400, clientY: 16 }));
+    window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0, detail: 1 }));
+    expect(windowControl).not.toHaveBeenCalled();
+
+    titlebarBrand.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, detail: 1, clientX: 30, clientY: 16 }));
+    window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 1, clientX: 60, clientY: 16 }));
+    window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+    expect(windowControl).not.toHaveBeenCalled();
+
+    titlebarHeader.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, detail: 1, clientX: 400, clientY: 16 }));
+    window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 1, clientX: 410, clientY: 18 }));
+    window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+    expect(windowControl).toHaveBeenCalledWith('start-dragging');
+
+    chrome.destroy();
+  });
+
+  it('keeps rainbow streaming active smoothly across pauses and transitions cleanly on exit', () => {
+    vi.useFakeTimers();
+
+    document.body.innerHTML = `<div class="a-msg">Old message</div><div class="working-indicator idle"></div>`;
+    expect(hasActiveRunInDocument(document)).toBe(false);
+
+    document.body.innerHTML = `<div class="composer-card"><button class="stop"></button></div>`;
+    expect(hasActiveRunInDocument(document)).toBe(true);
+
+    document.body.innerHTML = `<div class="working-indicator"></div>`;
+    expect(hasActiveRunInDocument(document)).toBe(true);
+
+    document.body.innerHTML = `<div class="think streaming"></div>`;
+    expect(hasActiveRunInDocument(document)).toBe(true);
+
+    document.body.innerHTML = '';
+    const prism = createMockPrismExtension();
+    const audio = new SonataAudioEngine();
+    const chrome = new TitlebarChromeController(prism, audio, vi.fn());
+    const companion = new KimiCompanionStage(audio, vi.fn());
+    chrome.mount(document.body);
+    companion.mount(document.body);
+    companion.applyConfig({ ...DEFAULT_PRISM_THEME_CONFIG, companionMode: 'full' }, 'nocturne');
+
+    const compEl = document.body.querySelector<HTMLElement>('.prism-companion')!;
+
+    companion.notifyStreaming();
+    chrome.setRunningState(true, () => companion.clearStreaming());
+    expect(document.documentElement.classList.contains('prism-streaming-active')).toBe(true);
+    expect(compEl.classList.contains('is-streaming')).toBe(true);
+
+    vi.advanceTimersByTime(10_000);
+    expect(document.documentElement.classList.contains('prism-streaming-active')).toBe(true);
+    expect(compEl.classList.contains('is-streaming')).toBe(true);
+
+    chrome.setRunningState(false);
+    vi.advanceTimersByTime(STREAMING_HOLD_MS - 300);
+    expect(document.documentElement.classList.contains('prism-streaming-active')).toBe(true);
+    chrome.setRunningState(true);
+    vi.advanceTimersByTime(5_000);
+    expect(document.documentElement.classList.contains('prism-streaming-active')).toBe(true);
+
+    chrome.setRunningState(false);
+    vi.advanceTimersByTime(STREAMING_HOLD_MS);
+    expect(document.documentElement.classList.contains('prism-streaming-active')).toBe(false);
+    expect(document.documentElement.classList.contains('prism-streaming-leaving')).toBe(true);
+    expect(compEl.classList.contains('is-streaming')).toBe(false);
+    expect(compEl.classList.contains('is-leaving')).toBe(true);
+
+    vi.advanceTimersByTime(STREAMING_LEAVE_MS);
+    expect(document.documentElement.classList.contains('prism-streaming-leaving')).toBe(false);
+    expect(compEl.classList.contains('is-leaving')).toBe(false);
+
+    chrome.destroy();
+    companion.destroy();
   });
 
   it('safely handles SonataAudioEngine and AmbientStageController in jsdom', () => {
@@ -241,6 +371,15 @@ describe('Prism Sonata CSS craft & hygiene', () => {
     expect(css).toContain('.prism-piano-rhythm');
     expect(css).toContain('.prism-atelier');
     expect(css).toContain('prefers-reduced-motion: reduce');
+  });
+
+  it('scopes titlebar chrome strictly to header.custom-titlebar and animates rainbow feedback smoothly', () => {
+    expect(css).toContain('header.custom-titlebar');
+    expect(css).not.toMatch(/html\[data-prism-theme="nocturne"\]\s+\.custom-titlebar\b/);
+    expect(css).toContain('header.custom-titlebar::after');
+    expect(css).toContain('.composer-card::after');
+    expect(css).toContain('prism-streaming-leaving');
+    expect(css).toContain('animation-play-state: paused');
   });
 
   it('never embeds raw user image paths or banned high-saturation colors', () => {

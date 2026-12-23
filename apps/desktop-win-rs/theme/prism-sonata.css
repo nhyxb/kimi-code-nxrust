@@ -60,6 +60,10 @@ html.custom-titlebar {
   --titlebar-height: 40px;
 }
 
+html.custom-titlebar header.custom-titlebar {
+  -webkit-app-region: no-drag;
+}
+
 html.custom-titlebar .custom-titlebar-safe {
   width: calc(100% - var(--prism-chrome-width)) !important;
   margin-left: 0 !important;
@@ -285,15 +289,15 @@ html[data-prism-theme="moonlight"] .app-shell {
   background: var(--color-bg);
 }
 
-html[data-prism-theme="nocturne"] .custom-titlebar,
-html[data-prism-theme="moonlight"] .custom-titlebar {
+html[data-prism-theme="nocturne"] header.custom-titlebar,
+html[data-prism-theme="moonlight"] header.custom-titlebar {
   background: var(--color-topbar-bg-frost);
   backdrop-filter: blur(18px) saturate(1.4);
   border-bottom: 1px solid var(--color-line);
 }
 
-html[data-prism-refraction="on"][data-prism-theme="nocturne"] .custom-titlebar::after,
-html[data-prism-refraction="on"][data-prism-theme="moonlight"] .custom-titlebar::after {
+html[data-prism-refraction="on"][data-prism-theme="nocturne"] header.custom-titlebar::before,
+html[data-prism-refraction="on"][data-prism-theme="moonlight"] header.custom-titlebar::before {
   content: '';
   position: absolute;
   left: 0;
@@ -310,14 +314,45 @@ html[data-prism-refraction="on"][data-prism-theme="moonlight"] .custom-titlebar:
     transparent 100%
   );
   opacity: 0.72;
-  transition: opacity 280ms ease;
+  transition: opacity 480ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-html[data-prism-refraction="on"].prism-streaming-active .custom-titlebar::after {
+html[data-prism-refraction="on"][data-prism-theme="nocturne"].prism-streaming-active header.custom-titlebar::before,
+html[data-prism-refraction="on"][data-prism-theme="moonlight"].prism-streaming-active header.custom-titlebar::before {
+  opacity: 0.16;
+}
+
+html[data-prism-refraction="on"][data-prism-theme="nocturne"] header.custom-titlebar::after,
+html[data-prism-refraction="on"][data-prism-theme="moonlight"] header.custom-titlebar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1.5px;
+  pointer-events: none;
   background: var(--prism-spectrum);
   background-size: 200% 100%;
-  opacity: 0.95;
+  opacity: 0;
+  transform: scaleX(0.38);
+  transform-origin: center;
   animation: prism-ribbon-flow 2.8s linear infinite;
+  animation-play-state: paused;
+  transition:
+    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-prism-refraction="on"][data-prism-theme="nocturne"].prism-streaming-active header.custom-titlebar::after,
+html[data-prism-refraction="on"][data-prism-theme="moonlight"].prism-streaming-active header.custom-titlebar::after {
+  opacity: 0.96;
+  transform: scaleX(1);
+  animation-play-state: running;
+}
+
+html[data-prism-refraction="on"][data-prism-theme="nocturne"].prism-streaming-leaving header.custom-titlebar::after,
+html[data-prism-refraction="on"][data-prism-theme="moonlight"].prism-streaming-leaving header.custom-titlebar::after {
+  animation-play-state: running;
 }
 
 html[data-prism-theme="nocturne"] .side > .col,
@@ -327,6 +362,11 @@ html[data-prism-theme="moonlight"] .side > .col {
   box-shadow: inset -1px 0 0 var(--color-line);
 }
 
+html[data-prism-theme="nocturne"] .se,
+html[data-prism-theme="moonlight"] .se {
+  position: relative;
+}
+
 html[data-prism-theme="nocturne"] .se.on,
 html[data-prism-theme="moonlight"] .se.on {
   position: relative;
@@ -334,8 +374,8 @@ html[data-prism-theme="moonlight"] .se.on {
   box-shadow: inset 0 1px 0 var(--prism-pleat-highlight);
 }
 
-html[data-prism-refraction="on"][data-prism-theme="nocturne"] .se.on::before,
-html[data-prism-refraction="on"][data-prism-theme="moonlight"] .se.on::before {
+html[data-prism-refraction="on"][data-prism-theme="nocturne"] .se::before,
+html[data-prism-refraction="on"][data-prism-theme="moonlight"] .se::before {
   content: '';
   position: absolute;
   left: 2px;
@@ -343,8 +383,25 @@ html[data-prism-refraction="on"][data-prism-theme="moonlight"] .se.on::before {
   bottom: 6px;
   width: 2.5px;
   border-radius: 999px;
+  pointer-events: none;
   background: var(--prism-spectrum-vertical);
   box-shadow: 0 0 8px rgba(140, 168, 255, 0.45);
+  opacity: 0;
+  transform: scaleY(0.35);
+  transition:
+    opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-prism-refraction="on"][data-prism-theme="nocturne"] .se.on::before,
+html[data-prism-refraction="on"][data-prism-theme="moonlight"] .se.on::before {
+  opacity: 1;
+  transform: scaleY(1);
+}
+
+html[data-prism-refraction="on"][data-prism-theme="nocturne"] .ptb-tab,
+html[data-prism-refraction="on"][data-prism-theme="moonlight"] .ptb-tab {
+  position: relative;
 }
 
 html[data-prism-refraction="on"][data-prism-theme="nocturne"] .ptb-tab.on,
@@ -353,8 +410,8 @@ html[data-prism-refraction="on"][data-prism-theme="moonlight"] .ptb-tab.on {
   box-shadow: inset 0 1px 0 var(--prism-pleat-highlight);
 }
 
-html[data-prism-refraction="on"][data-prism-theme="nocturne"] .ptb-tab.on::after,
-html[data-prism-refraction="on"][data-prism-theme="moonlight"] .ptb-tab.on::after {
+html[data-prism-refraction="on"][data-prism-theme="nocturne"] .ptb-tab::after,
+html[data-prism-refraction="on"][data-prism-theme="moonlight"] .ptb-tab::after {
   content: '';
   position: absolute;
   left: 10px;
@@ -362,7 +419,19 @@ html[data-prism-refraction="on"][data-prism-theme="moonlight"] .ptb-tab.on::afte
   bottom: 1px;
   height: 1.5px;
   border-radius: 999px;
+  pointer-events: none;
   background: var(--prism-spectrum);
+  opacity: 0;
+  transform: scaleX(0.35);
+  transition:
+    opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-prism-refraction="on"][data-prism-theme="nocturne"] .ptb-tab.on::after,
+html[data-prism-refraction="on"][data-prism-theme="moonlight"] .ptb-tab.on::after {
+  opacity: 1;
+  transform: scaleX(1);
 }
 
 html[data-prism-theme="nocturne"] .u-bub,
@@ -394,30 +463,63 @@ html[data-prism-theme="moonlight"] .composer-card {
   position: relative;
   backdrop-filter: blur(18px) saturate(1.4);
   box-shadow: var(--shadow-input);
-  transition: box-shadow 220ms ease, border-color 220ms ease;
+  transition:
+    box-shadow 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-prism-refraction="on"][data-prism-theme="nocturne"] .composer-card::after,
+html[data-prism-refraction="on"][data-prism-theme="moonlight"] .composer-card::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--prism-angle),
+    rgba(220, 232, 255, 0.55) 0deg,
+    #f472b6 58deg,
+    #fbbf24 115deg,
+    #34d399 175deg,
+    #38bdf8 238deg,
+    #a78bfa 300deg,
+    rgba(220, 232, 255, 0.55) 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  animation: prism-refraction-spin 9s linear infinite;
+  animation-play-state: paused;
+  transition: opacity 540ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-prism-refraction="on"][data-prism-theme="nocturne"] .composer-card:focus-within::after,
+html[data-prism-refraction="on"][data-prism-theme="moonlight"] .composer-card:focus-within::after,
+html[data-prism-refraction="on"][data-prism-theme="nocturne"].prism-streaming-active .composer-card::after,
+html[data-prism-refraction="on"][data-prism-theme="moonlight"].prism-streaming-active .composer-card::after {
+  opacity: 1;
+  animation-play-state: running;
+}
+
+html[data-prism-refraction="on"][data-prism-theme="nocturne"].prism-streaming-leaving .composer-card::after,
+html[data-prism-refraction="on"][data-prism-theme="moonlight"].prism-streaming-leaving .composer-card::after {
+  animation-play-state: running;
 }
 
 html[data-prism-refraction="on"][data-prism-theme="nocturne"] .composer-card:focus-within,
 html[data-prism-refraction="on"][data-prism-theme="moonlight"] .composer-card:focus-within,
-html[data-prism-refraction="on"].prism-streaming-active .composer-card {
-  border-color: transparent;
-  background:
-    linear-gradient(var(--color-composer-bg), var(--color-composer-bg)) padding-box,
-    conic-gradient(
-      from var(--prism-angle),
-      rgba(220, 232, 255, 0.55) 0deg,
-      #f472b6 58deg,
-      #fbbf24 115deg,
-      #34d399 175deg,
-      #38bdf8 238deg,
-      #a78bfa 300deg,
-      rgba(220, 232, 255, 0.55) 360deg
-    ) border-box;
+html[data-prism-refraction="on"][data-prism-theme="nocturne"].prism-streaming-active .composer-card,
+html[data-prism-refraction="on"][data-prism-theme="moonlight"].prism-streaming-active .composer-card {
+  border-color: rgba(154, 180, 255, 0.28);
   box-shadow:
     var(--shadow-input),
-    0 0 0 1px rgba(154, 180, 255, 0.25),
+    0 0 0 1px rgba(154, 180, 255, 0.22),
     0 6px 26px -6px rgba(124, 152, 255, 0.34);
-  animation: prism-refraction-spin 9s linear infinite;
 }
 
 html[data-prism-theme="nocturne"] .composer .send:not(:disabled) {
@@ -583,6 +685,7 @@ html[data-prism-theme="moonlight"][data-prism-companion="off"][data-prism-ambien
   border-radius: 50%;
   pointer-events: none;
   opacity: 0;
+  transform: scale(0.94);
   padding: 2px;
   background: conic-gradient(
     from var(--prism-angle),
@@ -596,14 +699,24 @@ html[data-prism-theme="moonlight"][data-prism-companion="off"][data-prism-ambien
   );
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
-  transition: opacity 240ms ease;
+  animation: prism-refraction-spin 4.5s linear infinite;
+  animation-play-state: paused;
+  transition:
+    opacity 500ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .prism-companion.is-streaming .prism-companion-ring,
 .prism-companion-btn:hover .prism-companion-ring {
   opacity: 0.95;
-  animation: prism-refraction-spin 4.5s linear infinite;
+  transform: scale(1);
+  animation-play-state: running;
+}
+
+.prism-companion.is-leaving .prism-companion-ring {
+  animation-play-state: running;
 }
 
 .prism-companion-img {
@@ -1059,8 +1172,8 @@ html[data-prism-theme="moonlight"] .prism-ambient-stage {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-prism-refraction="on"] .composer-card,
-  html[data-prism-refraction="on"] .custom-titlebar::after,
+  html[data-prism-refraction="on"] .composer-card::after,
+  html[data-prism-refraction="on"] header.custom-titlebar::after,
   .empty-hint::before,
   .prism-companion-btn,
   .prism-companion-ring {

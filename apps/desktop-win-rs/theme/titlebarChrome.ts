@@ -13,13 +13,33 @@ const PIANO_KEYS = [
   { idx: 6, black: false, note: 'D6' },
 ] as const;
 
+export const ACTIVE_RUN_SELECTOR =
+  '.composer-card .stop, .composer-card .send.is-starting, .working-indicator:not(.idle), .think.streaming, .turn-fold.streaming';
+
+const TITLEBAR_NON_DRAG_SELECTOR =
+  'button, a, input, select, textarea, [role="button"], .custom-titlebar-brand, .custom-menubar, .custom-sidebar-toggle, .custom-history-nav, .custom-update, .prism-win-chrome';
+
+const DRAG_THRESHOLD_PX = 4;
+export const STREAMING_HOLD_MS = 1800;
+export const STREAMING_LEAVE_MS = 650;
+
+export function hasActiveRunInDocument(doc: Document): boolean {
+  return doc.querySelector(ACTIVE_RUN_SELECTOR) !== null;
+}
+
 export class TitlebarChromeController {
   private container: HTMLDivElement | null = null;
   private rhythmBar: HTMLDivElement | null = null;
   private triggerIcon: HTMLImageElement | null = null;
   private maxBtn: HTMLButtonElement | null = null;
-  private rhythmPulseTimer: number | null = null;
+  private streamingHoldTimer: number | null = null;
+  private streamingLeaveTimer: number | null = null;
+  private streamingActive = false;
+  private runningPinned = false;
+  private onStreamingEndCallback: (() => void) | null = null;
   private dragBound = false;
+  private mouseDownHandler: ((ev: MouseEvent) => void) | null = null;
+  private cancelPendingDrag: (() => void) | null = null;
   private readonly prism: PrismDesktopExtension;
   private readonly audio: SonataAudioEngine;
   private readonly onToggleAtelier: () => void;
@@ -107,24 +127,108 @@ export class TitlebarChromeController {
     }
   }
 
-  pulseRhythmKey(onStreamingEnd?: () => void): void {
-    if (this.rhythmBar !== null && !this.rhythmBar.hidden) {
-      const keys = this.rhythmBar.querySelectorAll<HTMLButtonElement>('.prism-piano-key');
-      const pick = keys[Math.floor(Math.random() * keys.length)];
-      if (pick !== undefined) {
-        pick.classList.add('is-lit');
-        window.setTimeout(() => pick.classList.remove('is-lit'), 380);
-      }
+  lightRhythmKey(): void {
+    if (this.rhythmBar === null || this.rhythmBar.hidden) return;
+    const keys = this.rhythmBar.querySelectorAll<HTMLButtonElement>('.prism-piano-key');
+    const pick = keys[Math.floor(Math.random() * keys.length)];
+    if (pick !== undefined) {
+      pick.classList.add('is-lit');
+      window.setTimeout(() => pick.classList.remove('is-lit'), 380);
     }
-    if (this.rhythmPulseTimer !== null) {
-      window.clearTimeout(this.rhythmPulseTimer);
+  }
+
+  setRunningState(running: boolean, onStreamingEnd?: () => void): void {
+    if (onStreamingEnd !== undefined) {
+      this.onStreamingEndCallback = onStreamingEnd;
+    }
+    this.runningPinned = running;
+    if (running) {
+      this.activateStreaming();
+      return;
+    }
+    if (this.streamingActive) {
+      this.scheduleStreamingDeactivate(STREAMING_HOLD_MS);
+    }
+  }
+
+  pulseRhythmKey(onStreamingEnd?: () => void): void {
+    this.lightRhythmKey();
+    if (onStreamingEnd !== undefined) {
+      this.onStreamingEndCallback = onStreamingEnd;
+    }
+    this.activateStreaming();
+    if (!this.runningPinned) {
+      this.scheduleStreamingDeactivate(STREAMING_HOLD_MS);
+    }
+  }
+
+  destroy(): void {
+    this.cancelPendingDrag?.();
+    this.cancelPendingDrag = null;
+    if (this.mouseDownHandler !== null) {
+      document.removeEventListener('mousedown', this.mouseDownHandler);
+      this.mouseDownHandler = null;
+      this.dragBound = false;
+    }
+    if (this.streamingHoldTimer !== null) {
+      window.clearTimeout(this.streamingHoldTimer);
+      this.streamingHoldTimer = null;
+    }
+    if (this.streamingLeaveTimer !== null) {
+      window.clearTimeout(this.streamingLeaveTimer);
+      this.streamingLeaveTimer = null;
+    }
+    this.streamingActive = false;
+    this.runningPinned = false;
+    this.onStreamingEndCallback = null;
+    document.documentElement.classList.remove('prism-streaming-active', 'prism-streaming-leaving');
+    this.container?.remove();
+    this.container = null;
+    this.rhythmBar = null;
+    this.triggerIcon = null;
+    this.maxBtn = null;
+  }
+
+  private activateStreaming(): void {
+    if (this.streamingHoldTimer !== null) {
+      window.clearTimeout(this.streamingHoldTimer);
+      this.streamingHoldTimer = null;
+    }
+    if (this.streamingLeaveTimer !== null) {
+      window.clearTimeout(this.streamingLeaveTimer);
+      this.streamingLeaveTimer = null;
+    }
+    document.documentElement.classList.remove('prism-streaming-leaving');
+    if (!this.streamingActive) {
+      this.streamingActive = true;
     }
     document.documentElement.classList.add('prism-streaming-active');
-    this.rhythmPulseTimer = window.setTimeout(() => {
-      document.documentElement.classList.remove('prism-streaming-active');
-      this.rhythmPulseTimer = null;
-      onStreamingEnd?.();
-    }, 900);
+  }
+
+  private scheduleStreamingDeactivate(delayMs: number): void {
+    if (this.streamingHoldTimer !== null) {
+      window.clearTimeout(this.streamingHoldTimer);
+    }
+    this.streamingHoldTimer = window.setTimeout(() => {
+      this.streamingHoldTimer = null;
+      if (this.runningPinned) return;
+      this.deactivateStreaming();
+    }, delayMs);
+  }
+
+  private deactivateStreaming(): void {
+    if (!this.streamingActive) return;
+    this.streamingActive = false;
+    document.documentElement.classList.remove('prism-streaming-active');
+    document.documentElement.classList.add('prism-streaming-leaving');
+    this.onStreamingEndCallback?.();
+    if (this.streamingLeaveTimer !== null) {
+      window.clearTimeout(this.streamingLeaveTimer);
+    }
+    this.streamingLeaveTimer = window.setTimeout(() => {
+      document.documentElement.classList.remove('prism-streaming-leaving');
+      this.streamingLeaveTimer = null;
+    }, STREAMING_LEAVE_MS);
   }
 
   private updateMaximizedVisual(maximized: boolean): void {
@@ -139,26 +243,48 @@ export class TitlebarChromeController {
     if (this.dragBound) return;
     this.dragBound = true;
 
-    document.addEventListener('mousedown', (ev: MouseEvent) => {
-      if (ev.button !== 0) return;
-      const target = ev.target as HTMLElement | null;
+    this.mouseDownHandler = (ev: MouseEvent) => {
+      if (ev.button !== 0 || ev.detail !== 1) return;
+      const target = ev.target instanceof Element ? ev.target : null;
       if (target === null) return;
-      const titlebar = target.closest('.custom-titlebar');
+      const titlebar = target.closest('header.custom-titlebar');
       if (titlebar === null) return;
-      if (
-        target.closest(
-          'button, a, input, select, textarea, [role="button"], .custom-menubar, .custom-sidebar-toggle, .custom-update, .prism-win-chrome',
-        ) !== null
-      ) {
+      if (target.closest(TITLEBAR_NON_DRAG_SELECTOR) !== null) {
         return;
       }
-      if (ev.detail === 2) {
-        void this.prism.windowControl('toggle-maximize').then((maximized) => {
-          this.updateMaximizedVisual(maximized);
-        });
-        return;
-      }
-      void this.prism.windowControl('start-dragging');
-    });
+
+      this.cancelPendingDrag?.();
+      const startX = ev.clientX;
+      const startY = ev.clientY;
+
+      const cleanup = (): void => {
+        window.removeEventListener('mousemove', onMouseMove);
+        window.removeEventListener('mouseup', cleanup);
+        window.removeEventListener('blur', cleanup);
+        if (this.cancelPendingDrag === cleanup) {
+          this.cancelPendingDrag = null;
+        }
+      };
+
+      const onMouseMove = (moveEv: MouseEvent): void => {
+        if ((moveEv.buttons & 1) === 0) {
+          cleanup();
+          return;
+        }
+        const dx = moveEv.clientX - startX;
+        const dy = moveEv.clientY - startY;
+        if (Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX) {
+          cleanup();
+          void this.prism.windowControl('start-dragging');
+        }
+      };
+
+      this.cancelPendingDrag = cleanup;
+      window.addEventListener('mousemove', onMouseMove);
+      window.addEventListener('mouseup', cleanup);
+      window.addEventListener('blur', cleanup);
+    };
+
+    document.addEventListener('mousedown', this.mouseDownHandler);
   }
 }

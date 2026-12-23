@@ -21,6 +21,8 @@ export class KimiCompanionStage {
   private bubbleEl: HTMLDivElement | null = null;
   private btnEl: HTMLButtonElement | null = null;
   private hideBubbleTimer: number | null = null;
+  private leaveRingTimer: number | null = null;
+  private streaming = false;
   private whisperIndex = 0;
   private readonly audio: SonataAudioEngine;
   private readonly onOpenAtelier: () => void;
@@ -71,8 +73,15 @@ export class KimiCompanionStage {
 
   notifyStreaming(): void {
     if (this.root === null || this.root.hidden) return;
+    if (this.leaveRingTimer !== null) {
+      window.clearTimeout(this.leaveRingTimer);
+      this.leaveRingTimer = null;
+    }
+    this.root.classList.remove('is-leaving');
+    const wasStreaming = this.streaming;
+    this.streaming = true;
     this.root.classList.add('is-streaming');
-    if (this.bubbleEl !== null && this.bubbleEl.hidden) {
+    if (!wasStreaming && this.bubbleEl !== null && this.bubbleEl.hidden) {
       const msg = STREAMING_WHISPERS[this.whisperIndex % STREAMING_WHISPERS.length];
       if (msg !== undefined) {
         this.showBubble(msg, 2200);
@@ -81,7 +90,18 @@ export class KimiCompanionStage {
   }
 
   clearStreaming(): void {
-    this.root?.classList.remove('is-streaming');
+    if (this.root === null) return;
+    if (!this.streaming && !this.root.classList.contains('is-streaming')) return;
+    this.streaming = false;
+    this.root.classList.remove('is-streaming');
+    this.root.classList.add('is-leaving');
+    if (this.leaveRingTimer !== null) {
+      window.clearTimeout(this.leaveRingTimer);
+    }
+    this.leaveRingTimer = window.setTimeout(() => {
+      this.root?.classList.remove('is-leaving');
+      this.leaveRingTimer = null;
+    }, 650);
   }
 
   destroy(): void {
@@ -89,6 +109,11 @@ export class KimiCompanionStage {
       window.clearTimeout(this.hideBubbleTimer);
       this.hideBubbleTimer = null;
     }
+    if (this.leaveRingTimer !== null) {
+      window.clearTimeout(this.leaveRingTimer);
+      this.leaveRingTimer = null;
+    }
+    this.streaming = false;
     this.root?.remove();
     this.root = null;
     this.bubbleEl = null;

@@ -44,6 +44,12 @@
 - Edit `apps/desktop-win-rs/guide/` for nxrust-specific topics. Link general usage to `https://moonshotai.github.io/kimi-code/zh/`; keep upstream `docs/` separate.
 - Build from the repository root with `pnpm -C docs exec vitepress build ../apps/desktop-win-rs/guide`. Keep upstream `docs-deploy.yml` untouched so upstream releases can still build `docs/`. `nxrust-docs-deploy.yml` publishes only the guide's `.vitepress/dist` under `/kimi-code-nxrust/`.
 
+## Fork CI Adaptations (2026-12-25)
+
+- `Main status` is upstream's Feishu notify bot. Forks without `FEISHU_E2E_WEBHOOK`/`_SECRET`/`_TRIAGE_USER` now print the card instead of failing (`scripts/main-status.mjs` degrades via `canSend`); rerun-failed-jobs logic unchanged.
+- New test/tooling files must be registered with the lint ratchets or CI lint fails: oxlint-ratchet.json (frozen findings), fixed-waits.json (polling waits), test-doubles.mjs `STATIC_PAGE_RUNNERS` (Electron static-page drivers), e2e-feature-map (KAP features + CLI options), and `node scripts/check-nix-workspace.mjs` (flake.nix workspacePaths + workspaceNames) after adding a workspace package.
+- `pnpm run lint` runs 21 checks; each failing check names its own update path — run that, don't hand-edit baselines.
+
 ## Verified Build & Test Commands
 
 - Full WinRS verification: `node apps/desktop-win-rs/winrs.mjs check:all`

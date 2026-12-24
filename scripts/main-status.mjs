@@ -260,7 +260,9 @@ async function main() {
   const dryRun = values['dry-run'];
   const { GH_TOKEN: token, GITHUB_REPOSITORY: repo, FEISHU_E2E_WEBHOOK: webhook, FEISHU_E2E_SECRET: secret, FEISHU_E2E_TRIAGE_USER: triageName } = process.env;
   required({ GH_TOKEN: token, GITHUB_REPOSITORY: repo });
-  if (!dryRun) required({ FEISHU_E2E_WEBHOOK: webhook, FEISHU_E2E_SECRET: secret, FEISHU_E2E_TRIAGE_USER: triageName, '--workflow': values.workflow, '--run-id': values['run-id'], '--run-attempt': values['run-attempt'], '--state-out': values['state-out'] });
+  const canSend = Boolean(webhook && secret);
+  if (!dryRun) required({ '--workflow': values.workflow, '--run-id': values['run-id'], '--run-attempt': values['run-attempt'], '--state-out': values['state-out'] });
+  if (!dryRun && !canSend) console.log('Feishu webhook secrets are not set; this fork prints the card instead of sending it.');
   const watched = WATCHED[values.workflow];
   if (watched === undefined) throw new Error(`--workflow must be one of ${Object.keys(WATCHED).join(', ')}`);
   const github = githubClient({ token, repo, apiUrl: process.env.GITHUB_API_URL });
@@ -275,7 +277,7 @@ async function main() {
       return runId === undefined ? undefined : JSON.parse(readFileSync(join(download(repo, runId, '--name', watched.state), 'state.json'), 'utf8'));
     },
     loadDetails: watched === WATCHED.E2E ? latest => failedCases(latest, async runId => readResults(download(repo, runId, '--pattern', 'e2e-results-*'))) : latest => failedJobs(latest, github),
-    post: dryRun ? async message => console.log(JSON.stringify(message, null, 2)) : message => send({ webhook, secret, card: message }),
+    post: dryRun || !canSend ? async message => console.log(JSON.stringify(message, null, 2)) : message => send({ webhook, secret, card: message }),
     repeatFailedJobs: dryRun ? async run => console.log(`Would rerun the failed jobs of ${run.url}`) : run => github.rerunFailedJobs(run.id),
   });
   console.log(`${values.workflow}. New red: ${listed(broken) || 'none'}. Recovered: ${listed(recovered) || 'none'}. Red once: ${listed(suspects) || 'none'}. Rerun: ${repeat?.url ?? 'none'}. Still red: ${Object.keys(state.red).join(', ') || 'none'}.`);

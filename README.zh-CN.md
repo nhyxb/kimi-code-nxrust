@@ -1,5 +1,7 @@
 # Kimi Code CLI & Windows Rust Desktop（增强版）
 
+**[nxrust 使用指南](https://nhyxb.github.io/kimi-code-nxrust/)** · [下载 Windows 便携版](https://github.com/nhyxb/kimi-code-nxrust/releases/latest) · [Kimi Code 官方文档](https://moonshotai.github.io/kimi-code/zh/)
+
 > **Windows Rust 重构版（`desktop-win-rs`）· 已同步上游 `v1.8.0`**：本 Fork 在 [`apps/desktop-win-rs/`](./apps/desktop-win-rs/README.md) 中使用 **Rust + Tauri v2 + WebView2 + 原生 Win32 API（DWM Mica/Acrylic、Job Object、ConPTY、截屏枚举）** 重构了 Windows 桌面客户端（Release 体积约 22 MiB，替代 250 MB+ Electron 运行时），并内置可热加载的 **「Prism Sonata（棱镜奏鸣曲）」** 主题包与 Kimi 娘五态陪伴挂件。
 >
 > **`v1.8.0` 核心增强**：

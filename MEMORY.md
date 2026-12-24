@@ -38,6 +38,11 @@
    - `apps/desktop/src/renderer/core/api/daemon/ws.ts` mirrors decoded `/api/v1/ws` frames via `kimi:backend-ws-frame` & `kimi:backend-session-active`.
    - `apps/desktop-win-rs/theme/backendStateTracker.ts` + `companionStage.ts`: pure state machine distinguishing `awaiting-approval` > `command-error` > `streaming` > `thinking` > `task-complete` (8s hold) > `idle`, with theme-pack asset overrides, state badges, animations, and click-to-scroll-approval / click-to-calm-error.
 
+## nxrust GitHub Pages
+
+- Edit `apps/desktop-win-rs/guide/` for nxrust-specific topics. Link general usage to `https://moonshotai.github.io/kimi-code/zh/`; keep upstream `docs/` separate.
+- Build from the repository root with `pnpm -C docs exec vitepress build ../apps/desktop-win-rs/guide`. For upstream merges, keep `.github/workflows/docs-deploy.yml` publishing only the guide's `.vitepress/dist` under `/kimi-code-nxrust/`.
+
 ## Verified Build & Test Commands
 
 - Full WinRS verification: `node apps/desktop-win-rs/winrs.mjs check:all`

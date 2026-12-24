@@ -3,6 +3,13 @@ name: Deploy Docs to GitHub Pages
 on:
   workflow_call:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/desktop-win-rs/guide/**'
+      - 'apps/desktop-win-rs/docs/screenshots/**'
+      - 'apps/desktop-win-rs/theme/assets/kimi-girl-state-*.png'
+      - '.github/workflows/docs-deploy.yml'
 
 permissions:
   contents: read
@@ -15,6 +22,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.repository == 'nhyxb/kimi-code-nxrust'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -26,17 +34,15 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
 
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter kimi-code-docs install --frozen-lockfile --ignore-scripts
 
-      - name: Build docs
-        run: pnpm -C docs run build
-        env:
-          VITEPRESS_BASE: /${{ github.event.repository.name }}/
+      - name: Build nxrust guide
+        run: pnpm -C docs exec vitepress build ../apps/desktop-win-rs/guide
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: docs/.vitepress/dist
+          path: apps/desktop-win-rs/guide/.vitepress/dist
 
   deploy:
     if: github.ref == 'refs/heads/main'

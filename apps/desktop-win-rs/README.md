@@ -1,5 +1,7 @@
 # Kimi Code Desktop — Windows Rust 重构版 · Prism Sonata
 
+**[nxrust 使用指南](https://nhyxb.github.io/kimi-code-nxrust/)** · [下载 Windows 便携版](https://github.com/nhyxb/kimi-code-nxrust/releases/latest) · [Kimi Code 官方文档](https://moonshotai.github.io/kimi-code/zh/)
+
 <p align="center">
   <img src="./src-tauri/icons/128x128@2x.png" alt="Kimi Code WinRS Prism Sonata Icon" width="108" />
 </p>

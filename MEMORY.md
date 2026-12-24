@@ -40,6 +40,7 @@
 
 ## nxrust GitHub Pages
 
+- Public site: `https://nhyxb.github.io/kimi-code-nxrust/` (workflow Pages mode, deployed from `main` through `.github/workflows/docs-deploy.yml`).
 - Edit `apps/desktop-win-rs/guide/` for nxrust-specific topics. Link general usage to `https://moonshotai.github.io/kimi-code/zh/`; keep upstream `docs/` separate.
 - Build from the repository root with `pnpm -C docs exec vitepress build ../apps/desktop-win-rs/guide`. For upstream merges, keep `.github/workflows/docs-deploy.yml` publishing only the guide's `.vitepress/dist` under `/kimi-code-nxrust/`.
 

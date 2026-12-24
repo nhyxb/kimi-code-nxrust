@@ -5,8 +5,9 @@
 </p>
 
 <p align="center">
-  <strong>基于 Tauri v2 + 纯 Rust Windows 原生后端重构的 Kimi Code Desktop</strong><br/>
-  已同步上游 <code>v1.8.0</code> · 零侵入复用上游 Vue 3 渲染器与 <code>@moonshot-ai/kap-server</code> · 深度定制「Prism Sonata（棱镜奏鸣曲）」主题与 Kimi 娘交互陪伴
+  <strong>基于 Tauri v2 + 纯 Rust Windows 原生后端重构的 Kimi Code Desktop（<code>v1.8.0</code>）</strong><br/>
+  同步上游 <code>v1.8.0</code> · Codex 风格「帮我审批」· ZCode 风格「连接 WSL」· 即时「关闭上游遥测」<br/>
+  真实 WebView2 子视图浏览器 · 可热加载导入导出主题包（Prism Sonata）· Kimi 娘后端五态实时联动
 </p>
 
 ---

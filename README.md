@@ -3,12 +3,12 @@
 > **Windows Rust 重构版 (`desktop-win-rs`) · 已同步上游 `v1.8.0`**：本 Fork 在 `apps/desktop-win-rs/` 中使用 **Rust + Tauri v2 + WebView2 + 原生 Win32 API（DWM Mica/Acrylic、Job Object、ConPTY、截屏枚举）** 重构了 Kimi Code Desktop Windows 客户端，并深度定制了融入 Kimi 娘多场景交互的 **「Prism Sonata（棱镜奏鸣曲）」** 主题（双乐章 + 棱镜光谱折射 + 钢琴键微交互 + 星月五线谱动态画布 + 主题工坊 `Alt+Shift+T`）。
 >
 > **`v1.8.0` 新增能力**：
-> - **Codex 风格「帮我审批 (Approve for me)」**：AI 模型代你审核工具与命令权限，审批模型默认继承当前会话模型，也可单独指定；桌面端权限选择器与 **设置 → 智能体与会话** 均可开启，CLI 支持 `kimi --approve-for-me`。
-> - **ZCode 风格「连接 WSL」**：自动发现本机 WSL 发行版，一键生成 `wsl://` 主机桥接，并在原生 ConPTY 终端中直连 WSL Linux Shell，无需 SSH 密钥。
-> - **「关闭上游遥测」**：设置中一键即时生效，同步作用于后端、Electron/WinRS 壳与渲染层，停止发送使用数据、崩溃诊断与云端配置探测。
+> - **Codex 风格「帮我审批 (Approve for me)」**：AI 模型自动审核工具与命令权限，审批模型默认继承当前会话模型（也可手动指定）；桌面端权限选择器与 **设置 → 智能体与会话** 均可开启并自动同步到已连接的 WSL / SSH 主机，CLI 支持 `kimi --approve-for-me`。
+> - **ZCode 风格「连接 WSL」**：自动发现本机 WSL 发行版，一键生成 `wsl://` 主机桥接（`wsl.exe --exec` 自动探测 `kimi` 路径，零手动配置），并在原生 ConPTY 终端中直连 WSL Linux Shell。
+> - **「关闭上游遥测」**：设置中一键即时生效，热停用后端、Electron/WinRS 壳与渲染层遥测上报，停止发送使用数据、崩溃诊断与云端配置探测。
 > - **热加载 / 可导入导出的 Theme Packs**：主题包支持边改边生效，可导出为 `.kimi-theme.zip`，也支持导入 `.zip` / `.json`；规范见 [`THEME_PACKS.md`](./apps/desktop-win-rs/THEME_PACKS.md)。
-> - **真实内嵌 WebView2 子视图浏览器**（`browser_webview.rs`）：基于 Tauri v2 多 WebView `add_child` 与 `ICoreWebView2` 提供导航、缩放、查找、打印、静音、自定义 UA 等完整能力。
-> - **Kimi 娘 5 态真实后端联动**：思考中 / 流式输出 / 等待审批 / 命令报错 / 任务完成，配套 5 张 `gpt-6-luna` 绘制的状态资产。
+> - **真实内嵌 WebView2 子视图浏览器**（`browser_webview.rs`）：基于 Tauri v2 多 WebView `add_child`、独立 `browser-profile` 数据隔离与 `ICoreWebView2` / CDP 提供导航、缩放、查找、打印、静音、自定义 UA 与设备/焦点模拟。
+> - **Kimi 娘 5 态真实后端联动**：思考中 / 流式输出 / 等待审批 / 命令报错 / 任务完成，配套 5 张 `gpt-6-luna` 绘制的状态资产并支持主题包资产热覆盖。
 >
 > 详细文档、构建方式与更多截图见 **[`apps/desktop-win-rs/README.md`](./apps/desktop-win-rs/README.md)** · 上游同步指南见 **[`apps/desktop-win-rs/UPSTREAM_SYNC.md`](./apps/desktop-win-rs/UPSTREAM_SYNC.md)**。
 >

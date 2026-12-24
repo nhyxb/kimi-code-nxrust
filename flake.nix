@@ -70,6 +70,7 @@
         ./packages/tree-sitter-bash
         ./packages/vite-preset
         ./apps/desktop
+        ./apps/desktop-win-rs
         ./apps/kimi-code
         ./apps/vscode
         ./apps/vis
@@ -98,6 +99,7 @@
         "@moonshot-ai/tree-sitter-bash"
         "@moonshot-ai/vite-preset"
         "kimi-code-app"
+        "kimi-code-desktop-win-rs"
         "@moonshot-ai/kimi-code"
         "kimi-code"
         "@moonshot-ai/vis"

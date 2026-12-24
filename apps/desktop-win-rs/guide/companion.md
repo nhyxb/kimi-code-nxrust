@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | ![思考](../theme/assets/kimi-girl-state-thinking.png) | 思考中 | 会话正在处理请求，还没有开始显示回复。 |
 | ![输出](../theme/assets/kimi-girl-state-streaming.png) | 输出中 | 回复正在逐段显示。 |
-| ![审批](../theme/assets/kimi-girl-state-approval.png) | 待审批 | 单击挂件可定位并高亮审批卡片。点击挂件不会批准操作。 |
+| ![审批](../theme/assets/kimi-girl-state-approval.png) | 待审批 | 回到会话中处理审批。单击挂件只播放提醒动画，不会批准操作。 |
 | ![错误](../theme/assets/kimi-girl-state-error.png) | 命令报错 | 单击可收起错误提醒。命令不会自动重跑，到会话中查看失败原因。 |
 | ![完成](../theme/assets/kimi-girl-state-complete.png) | 已完成 | 完成提示保留约 8 秒，随后回到空闲状态。 |
 

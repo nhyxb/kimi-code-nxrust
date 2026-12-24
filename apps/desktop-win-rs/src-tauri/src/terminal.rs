@@ -151,6 +151,234 @@ pub fn resolve_ssh_executable() -> String {
     "ssh.exe".to_string()
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WslDistroInfo {
+    pub name: String,
+    pub state: String,
+    pub version: u32,
+    pub is_default: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WslDistrosSnapshot {
+    pub available: bool,
+    pub distros: Vec<WslDistroInfo>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WslHostTarget {
+    pub distro: String,
+    pub user: Option<String>,
+}
+
+pub fn parse_wsl_host_target(host: &str) -> Option<WslHostTarget> {
+    let trimmed = host.trim();
+    let rest = trimmed
+        .strip_prefix("wsl://")
+        .or_else(|| trimmed.strip_prefix("WSL://"))?
+        .trim_end_matches('/');
+    if rest.is_empty() {
+        return None;
+    }
+    let (user, distro) = match rest.split_once('@') {
+        Some((u, d)) => {
+            if u.is_empty()
+                || u.len() > 32
+                || !u
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'))
+            {
+                return None;
+            }
+            (Some(u.to_string()), d)
+        }
+        None => (None, rest),
+    };
+    if distro.is_empty()
+        || !distro
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+    {
+        return None;
+    }
+    Some(WslHostTarget {
+        distro: distro.to_string(),
+        user,
+    })
+}
+
+pub fn resolve_wsl_executable() -> String {
+    let system_root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_string());
+    let wsl = PathBuf::from(&system_root)
+        .join("System32")
+        .join("wsl.exe");
+    if wsl.is_file() {
+        return wsl.to_string_lossy().into_owned();
+    }
+    "wsl.exe".to_string()
+}
+
+pub fn build_wsl_args(target: &WslHostTarget, cwd: Option<&str>) -> Vec<String> {
+    let mut args = vec!["-d".to_string(), target.distro.clone()];
+    if let Some(ref user) = target.user {
+        args.push("-u".to_string());
+        args.push(user.clone());
+    }
+    if let Some(dir) = cwd.filter(|s| !s.is_empty()) {
+        args.push("--cd".to_string());
+        args.push(dir.to_string());
+    }
+    args
+}
+
+pub fn decode_wsl_output(bytes: &[u8]) -> String {
+    if bytes.is_empty() {
+        return String::new();
+    }
+    let is_utf16le = (bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+        || (bytes.len() >= 4
+            && bytes
+                .iter()
+                .skip(1)
+                .step_by(2)
+                .take(128)
+                .filter(|&&b| b == 0)
+                .count()
+                >= (bytes.len().min(256) / 4));
+    if is_utf16le {
+        let start = if bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE {
+            2
+        } else {
+            0
+        };
+        let units: Vec<u16> = bytes[start..]
+            .chunks_exact(2)
+            .map(|c| u16::from_le_bytes([c[0], c[1]]))
+            .collect();
+        String::from_utf16_lossy(&units)
+    } else {
+        String::from_utf8_lossy(bytes).into_owned()
+    }
+}
+
+pub fn parse_wsl_list_verbose(raw: &str) -> Vec<WslDistroInfo> {
+    let cleaned = raw.replace(['\u{FEFF}', '\0'], "");
+    let mut out = Vec::new();
+    for (idx, line) in cleaned.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if idx == 0 && trimmed.to_ascii_lowercase().starts_with("name") {
+            continue;
+        }
+        let (is_default, body) = if let Some(stripped) = trimmed.strip_prefix('*') {
+            (true, stripped.trim())
+        } else {
+            (false, trimmed)
+        };
+        let parts: Vec<&str> = body.split_whitespace().collect();
+        if parts.len() < 3 {
+            continue;
+        }
+        let Some(version) = parts.last().and_then(|v| v.parse::<u32>().ok()) else {
+            continue;
+        };
+        let state = parts[parts.len() - 2].to_string();
+        let name = parts[..parts.len() - 2].join(" ");
+        if name.is_empty() || name == "docker-desktop-data" {
+            continue;
+        }
+        if !name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+        {
+            continue;
+        }
+        out.push(WslDistroInfo {
+            name,
+            state,
+            version,
+            is_default,
+        });
+    }
+    out
+}
+
+pub fn list_wsl_distros() -> WslDistrosSnapshot {
+    #[cfg(not(windows))]
+    {
+        return WslDistrosSnapshot {
+            available: false,
+            distros: Vec::new(),
+            error: None,
+        };
+    }
+
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let exe = resolve_wsl_executable();
+        match std::process::Command::new(&exe)
+            .args(["--list", "--verbose"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+        {
+            Ok(output) => {
+                let stdout = decode_wsl_output(&output.stdout);
+                let stderr = decode_wsl_output(&output.stderr);
+                if output.status.success() {
+                    WslDistrosSnapshot {
+                        available: true,
+                        distros: parse_wsl_list_verbose(&stdout),
+                        error: None,
+                    }
+                } else {
+                    let detail = if !stderr.trim().is_empty() {
+                        stderr.trim().to_string()
+                    } else {
+                        stdout.trim().to_string()
+                    };
+                    if detail.to_ascii_lowercase().contains("no installed")
+                        || detail.contains("没有已安装的分发")
+                    {
+                        WslDistrosSnapshot {
+                            available: true,
+                            distros: Vec::new(),
+                            error: None,
+                        }
+                    } else {
+                        WslDistrosSnapshot {
+                            available: false,
+                            distros: Vec::new(),
+                            error: if detail.is_empty() {
+                                None
+                            } else {
+                                Some(detail)
+                            },
+                        }
+                    }
+                }
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => WslDistrosSnapshot {
+                available: false,
+                distros: Vec::new(),
+                error: None,
+            },
+            Err(err) => WslDistrosSnapshot {
+                available: false,
+                distros: Vec::new(),
+                error: Some(err.to_string()),
+            },
+        }
+    }
+}
+
 fn sh_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', "'\\''"))
 }
@@ -222,12 +450,21 @@ impl TerminalManager {
             if ssh.host.is_empty() || ssh.host.starts_with('-') {
                 return Err("invalid ssh host".to_string());
             }
-            let exe = resolve_ssh_executable();
-            let mut c = CommandBuilder::new(&exe);
-            for arg in build_ssh_args(ssh, opts.cwd.as_deref()) {
-                c.arg(arg);
+            if let Some(wsl) = parse_wsl_host_target(&ssh.host) {
+                let exe = resolve_wsl_executable();
+                let mut c = CommandBuilder::new(&exe);
+                for arg in build_wsl_args(&wsl, opts.cwd.as_deref()) {
+                    c.arg(arg);
+                }
+                (exe, c)
+            } else {
+                let exe = resolve_ssh_executable();
+                let mut c = CommandBuilder::new(&exe);
+                for arg in build_ssh_args(ssh, opts.cwd.as_deref()) {
+                    c.arg(arg);
+                }
+                (exe, c)
             }
-            (exe, c)
         } else {
             let exe = resolve_default_windows_shell();
             let c = CommandBuilder::new(&exe);
@@ -444,5 +681,38 @@ mod tests {
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].state, "exited");
         assert!(list[0].processes.is_empty());
+    }
+
+    #[test]
+    fn parses_wsl_host_targets_and_builds_wsl_args() {
+        let target = parse_wsl_host_target("wsl://dev@Ubuntu-26.04").expect("valid wsl target");
+        assert_eq!(target.distro, "Ubuntu-26.04");
+        assert_eq!(target.user.as_deref(), Some("dev"));
+        assert!(parse_wsl_host_target("wsl://bad;rm -rf /").is_none());
+        assert!(parse_wsl_host_target("user@example.com").is_none());
+
+        let args = build_wsl_args(&target, Some("/home/dev/project"));
+        assert_eq!(
+            args,
+            vec!["-d", "Ubuntu-26.04", "-u", "dev", "--cd", "/home/dev/project"]
+        );
+    }
+
+    #[test]
+    fn parses_utf16le_wsl_list_verbose_output() {
+        let sample = "  NAME            STATE           VERSION\r\n* Ubuntu-26.04    Stopped         2\r\n  Debian          Running         2\r\n  docker-desktop-data  Stopped    2\r\n";
+        let utf16: Vec<u8> = sample
+            .encode_utf16()
+            .flat_map(|u| u.to_le_bytes())
+            .collect();
+        let decoded = decode_wsl_output(&utf16);
+        let distros = parse_wsl_list_verbose(&decoded);
+        assert_eq!(distros.len(), 2);
+        assert_eq!(distros[0].name, "Ubuntu-26.04");
+        assert!(distros[0].is_default);
+        assert_eq!(distros[0].version, 2);
+        assert_eq!(distros[1].name, "Debian");
+        assert!(!distros[1].is_default);
+        assert_eq!(distros[1].state, "Running");
     }
 }

@@ -54,6 +54,7 @@ export interface SessionReviewInput {
 
 export interface ISessionAutoReviewService {
   readonly _serviceBrand: undefined;
+  isEnabled?(): boolean;
   assertConfigValid(): void;
   resolveBinding(mainModelAlias: string, signal: AbortSignal): Promise<ReviewBinding>;
   projectInstructions(): Promise<ProjectInstructions>;

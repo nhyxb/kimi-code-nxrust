@@ -97,6 +97,10 @@ export async function handleMainCommand(
     process.exit(0);
   }
 
+  if (validated.options.approveForMe === true) {
+    process.env['KIMI_CODE_APPROVE_FOR_ME'] = '1';
+  }
+
   if (validated.uiMode === 'print') {
     await runPrompt(validated.options, version);
     return { headlessCompleted: true };

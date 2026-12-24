@@ -585,7 +585,7 @@ html[data-prism-theme="moonlight"][data-prism-companion="welcome-only"] .empty-h
   height: 212px;
   margin: 0 auto 14px;
   border-radius: 50%;
-  background: url('./assets/kimi-girl-welcome.png') center 22% / cover no-repeat;
+  background: var(--prism-welcome-image-override, url('./assets/kimi-girl-welcome.png')) center 22% / cover no-repeat;
   box-shadow:
     0 0 0 1.5px var(--prism-silver-edge),
     0 0 0 6px rgba(140, 168, 255, 0.08),
@@ -611,7 +611,7 @@ html[data-prism-theme="moonlight"][data-prism-companion="off"][data-prism-ambien
   height: 112px;
   margin: 0 auto 12px;
   border-radius: 50%;
-  background: url('./assets/prism-crest-emblem.png') center / cover no-repeat;
+  background: var(--prism-emblem-image-override, url('./assets/prism-crest-emblem.png')) center / cover no-repeat;
   box-shadow:
     0 0 0 1px var(--prism-silver-edge),
     0 12px 32px rgba(8, 14, 38, 0.38);
@@ -741,6 +741,205 @@ html[data-prism-theme="moonlight"][data-prism-companion="off"][data-prism-ambien
   color: #0b1024;
   background: var(--prism-spectrum);
   box-shadow: 0 2px 8px rgba(10, 16, 40, 0.45);
+  transition: background 220ms ease, transform 220ms ease;
+}
+
+/* ---- Backend-driven companion states ---------------------------------- */
+
+@keyframes prism-companion-amber-pulse {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.045);
+  }
+}
+
+@keyframes prism-companion-alert-shake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-1.6px, 0, 0);
+  }
+  40% {
+    transform: translate3d(1.6px, 0, 0);
+  }
+  60% {
+    transform: translate3d(-1.1px, 0, 0);
+  }
+  80% {
+    transform: translate3d(1.1px, 0, 0);
+  }
+}
+
+@keyframes prism-companion-mint-sparkle {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.97);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+.prism-companion-status {
+  pointer-events: none;
+  align-self: flex-end;
+  margin-right: 4px;
+  padding: 3px 10px 3px 8px;
+  border-radius: 999px;
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: rgba(232, 240, 255, 0.94);
+  background: rgba(12, 18, 42, 0.84);
+  border: 1px solid rgba(168, 190, 255, 0.3);
+  box-shadow:
+    0 8px 20px -10px rgba(6, 10, 30, 0.82),
+    inset 0 1px 0 rgba(226, 236, 255, 0.16);
+  backdrop-filter: blur(14px) saturate(1.45);
+  animation: prism-atelier-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.prism-companion-status[hidden] {
+  display: none;
+}
+
+.prism-companion[data-companion-state="thinking"] .prism-companion-status {
+  color: #cfd9ff;
+  border-color: rgba(139, 156, 255, 0.55);
+  background: rgba(22, 30, 74, 0.86);
+}
+
+.prism-companion[data-companion-state="streaming"] .prism-companion-status {
+  color: #f2e9ff;
+  border-color: rgba(196, 168, 255, 0.55);
+  background: rgba(34, 26, 68, 0.86);
+}
+
+.prism-companion[data-companion-state="awaiting-approval"] .prism-companion-status {
+  color: #ffe9bd;
+  border-color: rgba(245, 185, 66, 0.6);
+  background: rgba(60, 42, 12, 0.88);
+}
+
+.prism-companion[data-companion-state="command-error"] .prism-companion-status {
+  color: #ffd9dd;
+  border-color: rgba(251, 113, 133, 0.62);
+  background: rgba(64, 18, 28, 0.9);
+}
+
+.prism-companion[data-companion-state="task-complete"] .prism-companion-status {
+  color: #d7ffe9;
+  border-color: rgba(52, 211, 153, 0.6);
+  background: rgba(10, 50, 38, 0.88);
+}
+
+/* Thinking: starry indigo drift */
+.prism-companion[data-companion-state="thinking"] .prism-companion-ring {
+  opacity: 0.6;
+  transform: scale(1);
+  background: conic-gradient(
+    from var(--prism-angle),
+    rgba(139, 156, 255, 0.14),
+    #8b9cff,
+    #c7d2ff,
+    #5b6fc9,
+    rgba(139, 156, 255, 0.14)
+  );
+  filter: drop-shadow(0 0 6px rgba(120, 146, 255, 0.55));
+  animation: prism-refraction-spin 7.5s linear infinite;
+  animation-play-state: running;
+}
+
+/* Streaming: rainbow prism spin, a touch quicker than hover */
+.prism-companion[data-companion-state="streaming"] .prism-companion-ring {
+  opacity: 0.95;
+  transform: scale(1);
+  filter: drop-shadow(0 0 8px rgba(190, 160, 255, 0.5));
+  animation: prism-refraction-spin 2.8s linear infinite;
+  animation-play-state: running;
+}
+
+/* Awaiting approval: warm amber heartbeat */
+.prism-companion[data-companion-state="awaiting-approval"] .prism-companion-ring {
+  opacity: 0.9;
+  background: conic-gradient(
+    from var(--prism-angle),
+    rgba(245, 185, 66, 0.16),
+    #f5b942,
+    #ffe5a8,
+    #d9912b,
+    rgba(245, 185, 66, 0.16)
+  );
+  filter: drop-shadow(0 0 9px rgba(245, 185, 66, 0.6));
+  animation: prism-companion-amber-pulse 1.9s ease-in-out infinite;
+  animation-play-state: running;
+}
+
+.prism-companion[data-companion-state="awaiting-approval"] .prism-companion-note {
+  background: linear-gradient(135deg, #ffe5a8, #f5b942);
+}
+
+/* Command error: coral-crimson alert glow with a gentle shake */
+.prism-companion[data-companion-state="command-error"] .prism-companion-ring {
+  opacity: 0.9;
+  background: conic-gradient(
+    from var(--prism-angle),
+    rgba(251, 113, 133, 0.16),
+    #fb7185,
+    #ffc2c8,
+    #d94a63,
+    rgba(251, 113, 133, 0.16)
+  );
+  filter: drop-shadow(0 0 10px rgba(251, 113, 133, 0.62));
+  animation: prism-companion-amber-pulse 1.25s ease-in-out infinite;
+  animation-play-state: running;
+}
+
+.prism-companion[data-companion-state="command-error"] .prism-companion-btn {
+  animation:
+    prism-companion-float 5.2s ease-in-out infinite,
+    prism-companion-alert-shake 2.4s ease-in-out infinite;
+  box-shadow:
+    0 10px 26px -6px rgba(251, 113, 133, 0.35),
+    inset 0 1px 0 rgba(255, 214, 219, 0.24);
+}
+
+.prism-companion[data-companion-state="command-error"] .prism-companion-note {
+  background: linear-gradient(135deg, #ffc2c8, #fb7185);
+}
+
+/* Task complete: emerald-mint sparkle celebration */
+.prism-companion[data-companion-state="task-complete"] .prism-companion-ring {
+  opacity: 0.95;
+  background: conic-gradient(
+    from var(--prism-angle),
+    rgba(52, 211, 153, 0.16),
+    #34d399,
+    #a7f3d0,
+    #22a97a,
+    rgba(52, 211, 153, 0.16)
+  );
+  filter: drop-shadow(0 0 10px rgba(52, 211, 153, 0.58));
+  animation:
+    prism-refraction-spin 5.5s linear infinite,
+    prism-companion-mint-sparkle 1.7s ease-in-out infinite;
+  animation-play-state: running;
+}
+
+.prism-companion[data-companion-state="task-complete"] .prism-companion-note {
+  background: linear-gradient(135deg, #a7f3d0, #34d399);
 }
 
 .prism-atelier-portrait-frame {
@@ -1169,6 +1368,128 @@ html[data-prism-theme="moonlight"] .prism-ambient-stage {
   border-top: 1px solid var(--color-line);
   font-size: 10.5px;
   color: var(--color-text-faint);
+}
+
+.prism-pack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 152px;
+  overflow-y: auto;
+}
+
+.prism-pack-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.prism-pack-item.is-active {
+  border-color: var(--color-accent-bd);
+  background: var(--color-accent-soft);
+}
+
+.prism-pack-select {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.prism-pack-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.prism-pack-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prism-pack-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  color: var(--color-text-muted);
+}
+
+.prism-pack-meta {
+  font-size: 10.5px;
+  color: var(--color-text-faint);
+}
+
+.prism-pack-del {
+  flex-shrink: 0;
+  margin-right: 6px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--color-line);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.prism-pack-del:hover {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.prism-pack-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.prism-pack-btn {
+  padding: 5px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.prism-pack-btn:hover {
+  border-color: var(--color-accent-bd);
+  background: var(--color-accent-soft);
+  color: var(--color-text-strong);
+}
+
+.prism-pack-notice {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--color-accent-bd);
+  background: var(--color-accent-soft);
+  color: var(--color-text-strong);
+  font-size: 11px;
+  line-height: 1.4;
 }
 
 @media (prefers-reduced-motion: reduce) {

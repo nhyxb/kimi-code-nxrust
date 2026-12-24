@@ -2,11 +2,11 @@
 import { v4 as randomUUID } from 'uuid';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { AppHost, AppHostConnectFailure, AppHostDefinition, AppSshConfigHost, AppSshConfigHosts } from '../../core/api';
+import type { AppHost, AppHostConnectFailure, AppHostDefinition, AppSshConfigHost, AppSshConfigHosts, AppWslDistro, AppWslDistros } from '../../core/api';
 import { hostDisplayName, hostDisplayState, providerDisplayName } from '../../core/lib';
 import { useConfirmDialog } from '../../client/composables';
 import { hostDefinition, hostsStore, type HostAccount, type HostProviderCopy, modelsStore } from '../../client/stores';
-import { Banner, Button, Field, Icon, IconButton, Input, isImeKeyEvent, Menu, MenuItem, SegmentedControl, StatusDot, Switch, Tooltip } from '../../ui';
+import { Badge, Banner, Button, Field, Icon, IconButton, Input, isImeKeyEvent, Menu, MenuItem, SegmentedControl, StatusDot, Switch, Tooltip } from '../../ui';
 import { useAnchoredMenu } from '../composables/useAnchoredMenu';
 import { useHostFailureText } from '../composables/useHostFailureText';
 import HostTestResult from './HostTestResult.vue';
@@ -24,7 +24,7 @@ const { confirm } = useConfirmDialog();
 const failureText = useHostFailureText();
 const rootEl = ref<HTMLElement>();
 const pageMode = ref<'list' | 'add' | 'edit'>('list');
-const addTab = ref<'config' | 'manual'>('config');
+const addTab = ref<'wsl' | 'config' | 'manual'>('config');
 const originalId = ref('');
 const name = ref('');
 const host = ref('');
@@ -45,6 +45,9 @@ const loadFailed = ref(false);
 const sshHosts = ref<AppSshConfigHosts | null>(null);
 const sshHostsLoading = ref(false);
 const sshHostsFailed = ref(false);
+const wslDistros = ref<AppWslDistros | null>(null);
+const wslLoading = ref(false);
+const wslFailed = ref(false);
 const addingHost = ref('');
 const targetTouched = ref(false);
 const rowMenuRef = ref<InstanceType<typeof Menu> | null>(null);
@@ -67,16 +70,38 @@ const nameError = computed(() => {
 const targetError = computed(() => host.value.trim() === '' ? t('settings.hosts.targetRequired') : '');
 const canSubmit = computed(() => nameError.value === '' && targetError.value === '' && !busy.value);
 const configuredHosts = computed(() => new Set(store.hosts.map((row) => row.host)));
+const configuredWslDistros = computed(() => {
+  const names = new Set<string>();
+  for (const row of store.hosts) {
+    const trimmed = row.host.trim();
+    if (!/^wsl:\/\//i.test(trimmed)) continue;
+    const rest = trimmed.replace(/^wsl:\/\//i, '').replace(/\/+$/, '');
+    const at = rest.indexOf('@');
+    const distro = (at >= 0 ? rest.slice(at + 1) : rest).toLowerCase();
+    if (distro) names.add(distro);
+  }
+  return names;
+});
 const detectedHosts = computed(() => (sshHosts.value?.hosts ?? []).filter((entry) => !configuredHosts.value.has(entry.alias)));
+const detectedWslDistros = computed(() =>
+  (wslDistros.value?.distros ?? []).filter((distro) => !configuredWslDistros.value.has(distro.name.toLowerCase())),
+);
+const isEditingWslTarget = computed(() => /^wsl:\/\//i.test(host.value.trim()));
 const subpage = computed(() => pageMode.value !== 'list');
 const hasSourceTabs = computed(() => pageMode.value === 'add');
 const showForm = computed(() => pageMode.value === 'edit' || (pageMode.value === 'add' && addTab.value === 'manual'));
 const showHostPicker = computed(() => pageMode.value === 'add' && addTab.value === 'config');
+const showWslPicker = computed(() => pageMode.value === 'add' && addTab.value === 'wsl');
 const addSourceOptions = computed(() => [
+  ...(wslDistros.value?.available ? [{ value: 'wsl', label: t('settings.hosts.connectWsl') }] : []),
   { value: 'config', label: t('settings.hosts.sshHostsTitle') },
   { value: 'manual', label: t('settings.hosts.addManually') },
 ]);
 const writeBlocked = computed(() => busy.value || testing.value || addingHost.value !== '');
+
+function isWslHost(target: string): boolean {
+  return /^wsl:\/\//i.test(target.trim());
+}
 
 onUnmounted(() => {
   window.clearTimeout(flashTimer);
@@ -245,6 +270,19 @@ async function loadHosts(): Promise<void> {
   }
 }
 
+async function loadWsl(): Promise<void> {
+  if (wslLoading.value) return;
+  wslLoading.value = true;
+  wslFailed.value = false;
+  try {
+    wslDistros.value = await store.loadWslDistros();
+  } catch {
+    wslFailed.value = true;
+  } finally {
+    wslLoading.value = false;
+  }
+}
+
 function hostTarget(entry: AppSshConfigHost): string {
   const hostName = entry.hostName ?? entry.alias;
   const withUser = entry.user === undefined ? hostName : `${entry.user}@${hostName}`;
@@ -292,7 +330,17 @@ function fillForm(row: AppHost | undefined): void {
   clearResult();
 }
 
-function openAddPage(): void {
+function openAddPage(preferred?: 'wsl' | 'config' | 'manual'): void {
+  if (preferred === 'wsl' && wslDistros.value?.available) {
+    addTab.value = 'wsl';
+    void nextTick(() => backButton.value?.el?.focus({ preventScroll: true }));
+    return;
+  }
+  if (detectedWslDistros.value.length > 0 && wslDistros.value?.available) {
+    addTab.value = 'wsl';
+    void nextTick(() => backButton.value?.el?.focus({ preventScroll: true }));
+    return;
+  }
   if (detectedHosts.value.length > 0) {
     addTab.value = 'config';
     void nextTick(() => backButton.value?.el?.focus({ preventScroll: true }));
@@ -302,19 +350,22 @@ function openAddPage(): void {
   void nextTick(() => nameInput.value?.focus());
 }
 
-async function startAdd(): Promise<void> {
+async function startAdd(preferred?: 'wsl' | 'config' | 'manual'): Promise<void> {
   store.takeAddIfEmpty();
   closeRowMenu();
   fillForm(undefined);
   pageMode.value = 'add';
-  if (sshHosts.value === null) await loadHosts();
-  openAddPage();
+  const tasks: Promise<void>[] = [];
+  if (sshHosts.value === null) tasks.push(loadHosts());
+  if (wslDistros.value === null) tasks.push(loadWsl());
+  if (tasks.length > 0) await Promise.all(tasks);
+  openAddPage(preferred);
 }
 
 function setAddSource(source: string): void {
-  const next = source === 'manual' ? 'manual' : 'config';
+  const next = source === 'manual' ? 'manual' : source === 'wsl' ? 'wsl' : 'config';
   if (addTab.value === next) return;
-  if (next === 'config') cancelTest();
+  if (next !== 'manual') cancelTest();
   addTab.value = next;
   clearResult();
   if (next === 'manual') void nextTick(() => nameInput.value?.focus());
@@ -446,6 +497,17 @@ async function addHost(entry: AppSshConfigHost): Promise<void> {
   }
 }
 
+async function addWslDistro(distro: AppWslDistro): Promise<void> {
+  if (writeBlocked.value) return;
+  const target = `wsl://${distro.name}`;
+  addingHost.value = target;
+  try {
+    await writeHost('', { name: availableName(`WSL · ${distro.name}`), host: target }, true);
+  } finally {
+    addingHost.value = '';
+  }
+}
+
 async function setEnabled(row: AppHost, value: boolean): Promise<void> {
   if (pendingIds.value[row.id] || busy.value || value === enabled(row)) return;
   error.value = '';
@@ -537,6 +599,7 @@ async function reload(): Promise<void> {
 
 void reload();
 void loadHosts();
+void loadWsl();
 </script>
 
 <template>
@@ -551,9 +614,14 @@ void loadHosts();
       <div class="re-head-copy">
         <h3 class="sec-title">{{ t('settings.hosts.title') }}</h3>
       </div>
-      <Button variant="secondary" :disabled="busy" @click="startAdd">
-        <Icon name="plus" size="sm" />{{ t('settings.hosts.add') }}
-      </Button>
+      <div class="re-hosts-actions">
+        <Button v-if="wslDistros?.available" variant="secondary" :disabled="busy" @click="startAdd('wsl')">
+          <Icon name="terminal" size="sm" />{{ t('settings.hosts.connectWsl') }}
+        </Button>
+        <Button variant="secondary" :disabled="busy" @click="startAdd()">
+          <Icon name="plus" size="sm" />{{ t('settings.hosts.add') }}
+        </Button>
+      </div>
     </div>
 
     <div v-if="hasSourceTabs" class="re-hosts-head">
@@ -572,6 +640,11 @@ void loadHosts();
           <Icon name="refresh" size="sm" />
         </IconButton>
       </div>
+      <div v-else-if="showWslPicker" class="re-hosts-actions">
+        <IconButton class="re-hosts-refresh" size="sm" :label="t('settings.hosts.wslRefresh')" :tooltip="t('settings.hosts.wslRefresh')" :disabled="wslLoading" @click="loadWsl">
+          <Icon name="refresh" size="sm" />
+        </IconButton>
+      </div>
     </div>
 
     <template v-if="showForm">
@@ -583,7 +656,7 @@ void loadHosts();
       <Field :label="t('settings.hosts.targetLabel')" :error="targetTouched ? targetError : ''" :hint="t('settings.hosts.targetHint')">
         <Input v-model="host" size="sm" :placeholder="t('settings.hosts.targetPlaceholder')" :disabled="busy || testing" :error="targetTouched && targetError !== ''" autocomplete="off" autocapitalize="off" spellcheck="false" @update:model-value="targetTouched = true; clearResult()" />
       </Field>
-      <Field :label="t('settings.hosts.identityLabel')" :hint="t('settings.hosts.identityHint')">
+      <Field v-if="!isEditingWslTarget" :label="t('settings.hosts.identityLabel')" :hint="t('settings.hosts.identityHint')">
         <div class="re-input-row">
           <Input v-model="identityFile" size="sm" placeholder="~/.ssh/id_ed25519" :disabled="busy || testing" autocomplete="off" autocapitalize="off" spellcheck="false" @update:model-value="clearResult" />
           <Button v-if="pickIdentityFile" class="re-browse" variant="secondary" :disabled="busy || testing" @click="browseIdentityFile">{{ t('settings.hosts.identityBrowse') }}</Button>
@@ -622,6 +695,40 @@ void loadHosts();
       </div>
     </template>
 
+    <section v-else-if="showWslPicker" class="re-hosts" :aria-label="t('settings.hosts.wslTitle')">
+      <p class="re-page-hint">{{ t('settings.hosts.wslHint') }}</p>
+      <p v-if="wslFailed" class="re-hosts-note">{{ t('settings.hosts.wslFailed') }}</p>
+      <div v-else-if="detectedWslDistros.length > 0" class="settings-group re-hosts-list" role="list">
+        <div v-for="distro in detectedWslDistros" :key="distro.name" class="re-row re-host" role="listitem">
+          <span class="re-row-copy">
+            <span class="re-row-name">
+              {{ distro.name }}
+              <Badge v-if="distro.isDefault" variant="neutral" size="sm">{{ t('settings.hosts.wslDefaultBadge') }}</Badge>
+              <Badge variant="neutral" size="sm">WSL {{ distro.version }}</Badge>
+            </span>
+            <span class="re-host-target">
+              <StatusDot :status="distro.state.toLowerCase() === 'running' ? 'ok' : 'idle'" />
+              {{ distro.state }} · wsl://{{ distro.name }}
+            </span>
+          </span>
+          <Button
+            class="re-host-add"
+            variant="primary"
+            size="xs"
+            :loading="addingHost === `wsl://${distro.name}`"
+            :disabled="writeBlocked"
+            @click="addWslDistro(distro)"
+          >
+            {{ t('settings.hosts.wslConnect') }}
+          </Button>
+        </div>
+      </div>
+      <p v-else-if="wslDistros && !wslDistros.available" class="re-hosts-note">{{ t('settings.hosts.wslUnavailable') }}</p>
+      <p v-else-if="wslDistros && wslDistros.distros.length === 0" class="re-hosts-note">{{ t('settings.hosts.wslEmpty') }}</p>
+      <p v-else-if="wslDistros" class="re-hosts-note">{{ t('settings.hosts.wslAllAdded') }}</p>
+      <Banner v-if="error" variant="danger" role="alert">{{ error }}</Banner>
+    </section>
+
     <section v-else-if="showHostPicker" class="re-hosts" :aria-label="t('settings.hosts.sshHostsTitle')">
       <p v-if="sshHostsFailed" class="re-hosts-note">{{ t('settings.hosts.sshHostsFailed') }}</p>
       <div v-else-if="detectedHosts.length > 0" class="settings-group re-hosts-list" role="list">
@@ -649,7 +756,10 @@ void loadHosts();
           <div class="re-row" :class="{ flash: flashId === row.id }">
             <div class="re-row-lead" :class="{ expandable: isExpandable(row) }" @click="onRowLeadClick(row)">
               <span class="re-row-copy">
-                <span class="re-row-name">{{ hostDisplayName(row) }}</span>
+                <span class="re-row-name">
+                  {{ hostDisplayName(row) }}
+                  <Badge v-if="isWslHost(row.host)" variant="neutral" size="sm">{{ t('settings.hosts.wslBadge') }}</Badge>
+                </span>
                 <span class="re-row-status" :class="`re-row-status--${connectionState(row)}`">
                   <StatusDot v-if="enabled(row)" :status="dotFor(row)" />
                   <span class="re-row-state">{{ statusLabel(row) }}</span>

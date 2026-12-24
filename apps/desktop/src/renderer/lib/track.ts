@@ -6,10 +6,21 @@ interface TrackBridge {
   track?: (event: string, properties?: object) => void;
 }
 
+let upstreamTelemetryDisabled = false;
+
+export function setTelemetryDisabled(disabled: boolean): void {
+  upstreamTelemetryDisabled = disabled;
+}
+
+export function isTelemetryDisabled(): boolean {
+  return upstreamTelemetryDisabled;
+}
+
 export function track<K extends RendererEventName>(
   event: K,
   properties: RendererEventPayloads[K],
 ): void {
+  if (upstreamTelemetryDisabled) return;
   try {
     (window as { kimiDesktop?: TrackBridge }).kimiDesktop?.track?.(event, properties);
   } catch {}

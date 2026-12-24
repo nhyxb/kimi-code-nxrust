@@ -12,8 +12,7 @@
     "paths": {
       "@moonshot-ai/kap-server": ["../../packages/kap-server/src/index.ts"],
       "@moonshot-ai/kimi-code-sdk": ["../../packages/node-sdk/src/index.ts"],
-      "@moonshot-ai/agent-core-v2/*": ["../../packages/agent-core-v2/src/*"],
-      "@moonshot-ai/app-core/*": ["../../packages/app-core/src/*"]
+      "@moonshot-ai/agent-core-v2/*": ["../../packages/agent-core-v2/src/*"]
     }
   },
   "include": [

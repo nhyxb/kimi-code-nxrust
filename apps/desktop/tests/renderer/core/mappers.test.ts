@@ -336,4 +336,34 @@ describe('agent feed frames', () => {
     });
     expect(toAppConfig({ providers: {} } as never).autoReview).toBeUndefined();
   });
+
+  it('maps enabled, inherit_current_model and timeout_ms into AppConfig.autoReview', () => {
+    expect(
+      toAppConfig({
+        providers: {},
+        auto_review: {
+          enabled: true,
+          inherit_current_model: true,
+          model: 'custom/fast',
+          effort: 'high',
+          timeout_ms: 45000,
+        },
+      } as never).autoReview,
+    ).toEqual({
+      enabled: true,
+      inheritCurrentModel: true,
+      model: 'custom/fast',
+      effort: 'high',
+      timeoutMs: 45000,
+    });
+  });
+
+  it('keeps auto_review enablement even when no reviewer model is configured', () => {
+    expect(
+      toAppConfig({
+        providers: {},
+        auto_review: { enabled: false, inherit_current_model: false },
+      } as never).autoReview,
+    ).toEqual({ enabled: false, inheritCurrentModel: false });
+  });
 });

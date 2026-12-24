@@ -116,6 +116,16 @@ remoteBin = "kimi"
 defaultCwd = 'C:\work\project'
 ```
 
+## 连接本机 WSL（Windows）
+
+桌面端内置「连接 WSL」主机桥，可把本机 WSL 发行版直接作为远程环境使用，无需 SSH 密钥或密码。
+
+- **自动发现**：打开 **设置 → SSH / WSL → 连接 WSL**，应用会执行 `wsl --list --verbose` 列出本机发行版，并标记默认发行版；选择后一键添加。
+- **目标语法**：主机地址写作 `wsl://<distro>`，也支持 `wsl://<user>@<distro>` 指定登录用户；发行版名称只允许字母、数字、`.`、`_`、`-`。
+- **执行器自动发现**：连接时会在发行版内依次查找 `~/.kimi-code/bin/kimi`、`PATH`、`~/.local/bin`、`~/.npm-global/bin` 以及 Volta / fnm / nvm 等常见位置，通常无需配置 `remoteBin`；未安装时会在错误中提示安装命令。
+- **原生终端**：WinRS 的 ConPTY 终端识别 `wsl://` 主机后，会以 `wsl.exe -d <distro> [--cd <dir>]` 直接启动 Linux Shell，保留交互、配色与工作目录。
+- **适用范围**：仅 Windows 桌面端 / WinRS 可用；未安装或未启用 WSL 时，发行版列表为空并提示 `wsl --install`。
+
 ## 断线与重连
 
 - 下一个工具调用会尝试重新连接。

@@ -1,4 +1,4 @@
-import { getClientApi } from '../client/api';
+import { getClientApi, getDeviceApi } from '../client/api';
 import { nextTick, ref } from 'vue';
 import { defineStore } from 'pinia';
 import {
@@ -24,7 +24,9 @@ import {
 } from '../../core/lib';
 import type { OperationFailureReporter } from '../contracts';
 import { clientPinia } from './pinia';
+import { hostsStore } from './hosts';
 import { modelsStore } from './models';
+import { setTelemetryDisabled } from '../../lib/track';
 
 export interface ConfigHooks {
   pushOperationFailure: OperationFailureReporter;
@@ -190,6 +192,7 @@ export const useConfigStore = defineStore('kimi.config', () => {
       if (generation <= configCommittedGeneration) return 'superseded';
       configCommittedGeneration = generation;
       config.value = next;
+      setTelemetryDisabled(next.telemetry === false);
       modelsStore().setDefaultModel(next.defaultModel ?? null);
       configHooks?.pushConfigWarnings(next.warnings ?? []);
       return 'committed';
@@ -217,6 +220,7 @@ export const useConfigStore = defineStore('kimi.config', () => {
         configWriteCommittedGeneration = generation;
         configCommittedGeneration = Math.max(configCommittedGeneration, generation);
         config.value = next;
+        setTelemetryDisabled(next.telemetry === false);
         modelsStore().setDefaultModel(next.defaultModel ?? null);
         configHooks?.pushConfigWarnings(next.warnings ?? []);
       }
@@ -507,6 +511,49 @@ export const useConfigStore = defineStore('kimi.config', () => {
     metaCommittedGeneration = ++metaRequestGeneration;
   }
 
+  async function syncApproveForMeToHost(hostId: string, enabled: boolean): Promise<void> {
+    try {
+      const device = getDeviceApi(hostId);
+      const currentRemote = await device.getConfig().catch(() => null);
+      const remoteExp = currentRemote?.experimental;
+      await device.setConfig({
+        experimental: {
+          desktop: { ...remoteExp?.desktop, auto_review: enabled },
+          cli: { ...remoteExp?.cli, auto_review: enabled },
+        },
+      });
+    } catch {}
+  }
+
+  async function syncApproveForMe(
+    patch: NonNullable<AppConfigPatch['autoReview']>,
+  ): Promise<boolean> {
+    const localExp = config.value?.experimental;
+    const localPatch: AppConfigPatch = {
+      autoReview: patch,
+      ...(patch.enabled === undefined
+        ? {}
+        : {
+            experimental: {
+              desktop: { ...localExp?.desktop, auto_review: patch.enabled },
+              cli: { ...localExp?.cli, auto_review: patch.enabled },
+            },
+          }),
+    };
+    const ok = await updateConfig(localPatch);
+    if (patch.enabled !== undefined) {
+      experimentalFlags.value = {
+        ...experimentalFlags.value,
+        auto_review: patch.enabled,
+      };
+      const readyHosts = hostsStore().hosts.filter((h) => h.status === 'ready');
+      await Promise.all(
+        readyHosts.map((h) => syncApproveForMeToHost(h.id, patch.enabled as boolean)),
+      );
+    }
+    return ok;
+  }
+
   return {
     config,
     serverVersion,
@@ -521,6 +568,8 @@ export const useConfigStore = defineStore('kimi.config', () => {
     noteConfigWrite,
     loadConfig,
     updateConfig,
+    syncApproveForMe,
+    syncApproveForMeToHost,
     setExperimentalFlag,
     setBetaFeaturesEnabled,
     setNotifyUserEnabled,

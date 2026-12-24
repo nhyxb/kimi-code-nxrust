@@ -89,5 +89,15 @@ export function createWindowBridge(): WindowBridge {
     getVibrancy: () => invokeTauri<boolean>('get_vibrancy', undefined, true),
     setLinuxNativeTitleBar: (enabled) =>
       invokeTauri('set_linux_native_titlebar', { enabled }, { status: 'unavailable' as const }),
+    openPluginDebugWindow: (payload) =>
+      invokeTauri<{ opened: boolean; reused?: boolean }>(
+        'open_plugin_debug_window',
+        { pluginId: payload.pluginId, pluginName: payload.pluginName },
+        { opened: false },
+      ),
+    togglePluginDebugDevTools: () =>
+      invokeTauri<{ opened: boolean }>('toggle_plugin_debug_devtools', undefined, {
+        opened: false,
+      }),
   };
 }

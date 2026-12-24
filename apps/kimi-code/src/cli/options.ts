@@ -30,6 +30,7 @@ export interface CLIOptions {
   continue: boolean;
   yolo: boolean;
   auto: boolean;
+  approveForMe?: boolean;
   plan: boolean;
   model: string | undefined;
   outputFormat: PromptOutputFormat | undefined;

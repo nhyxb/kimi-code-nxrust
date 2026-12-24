@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>基于 Tauri v2 + 纯 Rust Windows 原生后端重构的 Kimi Code Desktop</strong><br/>
-  零侵入复用上游 Vue 3 渲染器与 <code>@moonshot-ai/kap-server</code> · 深度定制「Prism Sonata（棱镜奏鸣曲）」主题与 Kimi 娘交互陪伴
+  已同步上游 <code>v1.8.0</code> · 零侵入复用上游 Vue 3 渲染器与 <code>@moonshot-ai/kap-server</code> · 深度定制「Prism Sonata（棱镜奏鸣曲）」主题与 Kimi 娘交互陪伴
 </p>
 
 ---
@@ -33,24 +33,28 @@
 ## 核心特性
 
 ### 1. 纯 Rust Windows 原生桌面壳（替代 Electron 45）
-- **极简自包含体积**：Release 构建（启用 `custom-protocol` 静态内嵌全量 6426 模块前端 + LTO + `opt-level = "s"` + `strip`）的 `kimi-code-win-rs.exe` 仅 **19 MB**（对比 Electron 250 MB+ 运行时缩减 >92%），复用系统自带 WebView2。
+- **极简自包含体积**：Release 构建（启用 `custom-protocol` 静态内嵌全量 6496 模块前端与 10 套内置主题包资产 + LTO + `opt-level = "s"` + `strip`）的 `kimi-code-win-rs.exe` 仅约 **22 MiB（23.1 MB）**（对比 Electron 250 MB+ 运行时缩减 >90%），复用系统自带 WebView2。
 - **Win11 DWM 原生质感**（`src-tauri/src/win32/dwm.rs`）：原生圆角（`DWMWCP_ROUND`）、沉浸式暗色模式、实时切换 `Mica` / `Mica Alt` / `Acrylic` / `Solid` 背景材质与 1px 自定义窗口边框着色。
 - **Win32 Job Object 后端进程树监管**（`src-tauri/src/win32/job_object.rs`、`src-tauri/src/server.rs`、`sidecar/kap-host.ts`）：封装上游 `@moonshot-ai/kap-server` + `agent-core-v2` 为无外部依赖的单文件 Sidecar，退出或异常时由 Windows 内核级回收全部子进程；每次启动生成 32 字节随机密钥，通过标准 REST Bearer 与 WebSocket 子协议鉴权。
 - **纯 Rust Windows ConPTY 原生终端**（`src-tauri/src/terminal.rs`、`src-tauri/src/win32/process_inspect.rs`）：使用 `portable-pty` 替代 `node-pty`，自动探测 PowerShell 7 / WindowsPowerShell / `cmd.exe` / OpenSSH，并通过 Win32 Toolhelp 进程快照实现终端活跃状态检测。
+- **真实内嵌 WebView2 子视图浏览器**（`src-tauri/src/browser_webview.rs`、`src-tauri/src/browser_compat.rs`）：基于 Tauri v2 多 WebView `add_child` 创建独立子视图，直接对接 `ICoreWebView2` 完成前进/后退/刷新、17 档缩放（25%–500%）、页内查找、打印、`ICoreWebView2_8::SetIsMuted` 静音、自定义 User-Agent、设备模拟、可见性与遮挡同步、窗口边界跟随，并持久化历史、站点权限与搜索/自动播放偏好。
+- **ZCode 风格「连接 WSL」**（`src-tauri/src/terminal.rs` + `packages/kap-server` 主机桥）：自动枚举本机 WSL 发行版（`wsl --list --verbose`，兼容 UTF-16LE 输出），一键添加 `wsl://<distro>`（可选 `wsl://<user>@<distro>`）主机；后端经 `wsl.exe` 直接执行，并在 `~/.kimi-code/bin`、`PATH`、nvm/fnm/volta/全局 npm 目录中自动发现 `kimi` 可执行文件，终端侧以原生 ConPTY 拉起 `wsl.exe` 直连 Linux Shell。
+- **桌面端集成增强**：权限选择器与「设置 → 智能体与会话」新增 Codex 风格「帮我审批（Approve for me）」（默认继承当前会话模型，也可指定专用审批模型，CLI 对应 `--approve-for-me`）；同时提供「关闭上游遥测」即时开关，运行时同步停用后端 / 桌面壳 / 渲染层的遥测上报。
 - **纯 Rust Win32 系统能力**：窗口枚举与 GDI 屏幕捕获（`win32/window_enum.rs`）、本地编辑器/终端/浏览器探测与启动（`win32/open_in.rs`）、`SetThreadExecutionState` 防休眠（`win32/power.rs`）、任务栏像素角标与闪烁（`win32/taskbar.rs`）、中英双语托盘与自定义标题栏原生弹出菜单（`shell_ui.rs`）、深链接运行时注册与路径穿越拦截（`deep_link.rs`）、异步全局快捷键与截屏回调、环境变量白名单与 ZIP 诊断归档（`commands.rs`）。
 
 ### 2. 深度定制主题：Prism Sonata（棱镜奏鸣曲）
 基于参考图提炼**午夜星蓝、月光银白、新月黑曜三棱镜光谱折射、钢琴黑白键、银质长笛机械工艺与星轨五线谱**，并通过 `codex cli (gpt-6-luna)` 的图生图模式忠实还原 Kimi 娘人设重新绘制多场景定制资产（不硬贴原图）：
 - **双乐章 + 原版一键切换**：`夜曲 Nocturne`、`月光 Moonlight`、`跟随明暗 Auto`、`原版 Classic`，完整覆写含 Diff、代码高亮、Scrim、终端 ANSI 在内的全部语义 Token。
-- **Kimi 娘三场景深度融入**（主题工坊支持 `完整陪伴` / `仅迎宾` / `极简器物` 三档持久化切换）：
+- **Kimi 娘 5 态真实后端联动**（主题工坊支持 `完整陪伴` / `仅迎宾` / `极简器物` 三档持久化切换）：
   - 新建会话星月半身星绘（`theme/assets/kimi-girl-welcome.png`），开聊后自然隐退；
-  - 右下角可交互 Q 版琴键探头陪伴挂件（`theme/assets/kimi-girl-chibi-peek.png`），AI 流式输出时外环旋转折射棱镜光谱，单击触发轻弹跳+寄语气泡+奏鸣曲音符，双击/右键一键呼出工坊；
+  - 右下角可交互 Q 版琴键探头陪伴挂件（空闲态 `theme/assets/kimi-girl-chibi-peek.png`），由 `theme/backendStateTracker.ts` 将后端事件归并为 **思考中 / 流式输出 / 等待审批 / 命令报错 / 任务完成** 5 种状态，`theme/companionStage.ts` 切换对应的 `gpt-6-luna` 绘制状态资产（`kimi-girl-state-*.png`）；单击触发轻弹跳+寄语气泡+奏鸣曲音符，双击/右键一键呼出工坊；
   - 标题栏入口与工坊英雄卡星光圆环肖像（`theme/assets/kimi-girl-avatar.png`），极简模式自动切回几何三棱镜徽章。
+- **可热加载、可导入导出的 Theme Pack 主题包**（`src-tauri/src/theme_packs.rs`、`theme/themePackRuntime.ts`、[`THEME_PACKS.md`](./THEME_PACKS.md)）：从 `1.8.0` 起主题以 `manifest.json` 标准化为 Theme Pack v1，Rust 侧监听主题目录变更（约 1 秒内推送 `prism:theme-packs-changed` / `prism:theme-pack-reloaded`）即时替换 CSS、Token、Kimi 娘状态资产与 Win11 DWM 边框色；可导出为 `.kimi-theme.zip`，并导入 `.kimi-theme.zip`、`.zip`、含 `manifest.json` 的目录或单文件 `.json`。内置主题包见 `theme/packs/prism-sonata/manifest.json`。
 - **棱镜光谱折射与琴键微交互**：输入框聚焦与 AI 流式响应时浮现物理七彩折射光环与标题栏流光丝带；活跃会话与标签带极细纵向/横向光谱衬线；`<kbd>` 键帽重塑为微浮雕琴键；标题栏集成 7 键微型钢琴韵律条与可选 Web Audio 泛音合成引擎；底层挂载失焦自动休眠、尊重 `prefers-reduced-motion` 的星月五线谱动态画布。
 
 ### 3. 零冲突上游同步架构
-- 所有新代码收敛在 `apps/desktop-win-rs/`，**不修改上游源码、不修改 `pnpm-lock.yaml` 与 `flake.nix`**。
-- 内置 `oxc-parser` 静态契约守门脚本（`tools/upstream-sync-check.mjs`）与 **287 项 Vitest 契约/主题测试 + 24 项 Rust 单元测试**，上游每次新增或修改 `window.kimiDesktop` 的 165 个 IPC 成员即可第一时间精准定位。
+- 主体新代码收敛在 `apps/desktop-win-rs/`；仅在上游包中保留少量刻意跨包增强（同步手册中的「刻意增强清单」），未来合并上游时按该清单逐项保留。
+- 内置 `oxc-parser` 静态契约守门脚本（`tools/upstream-sync-check.mjs`），当前已对齐上游 `1.8.0` 的 **169 个 `window.kimiDesktop` IPC 成员**，并配套 **314 项 Vitest 契约/主题测试 + 36 项 Rust 单元测试**（当前实测）。
 - 详见上游同步手册：[UPSTREAM_SYNC.md](./UPSTREAM_SYNC.md)。
 
 ---
@@ -75,7 +79,7 @@ node apps/desktop-win-rs/winrs.mjs build:rust:release
 # 开发热更新模式（同时启动 Vite HMR + Sidecar + Rust 窗口）
 node apps/desktop-win-rs/winrs.mjs dev
 
-# 一键全量校验（165/165 IPC 契约 + tsc + 287 Vitest + 24 Rust 测试 + clippy）
+# 一键全量校验（169/169 IPC 契约 + tsc + 314 Vitest + 36 Rust 测试 + clippy）
 node apps/desktop-win-rs/winrs.mjs check:all
 ```
 
@@ -88,12 +92,22 @@ apps/desktop-win-rs/
 ├── winrs.mjs                   # 统一构建/开发/测试/契约校验入口
 ├── tsdown.sidecar.config.ts    # 单文件 kap-host Sidecar 打包配置
 ├── sidecar/kap-host.ts         # 上游 @moonshot-ai/kap-server 启动封装
-├── bridge/                     # 100% 对齐上游 165 成员的 Tauri Bridge 垫片
+├── bridge/                     # 100% 对齐上游 169 成员的 Tauri Bridge 垫片
 ├── theme/                      # Prism Sonata 主题样式、五线谱画布、主题工坊、Kimi 娘陪伴与泛音音效
-│   └── assets/                 # 原创图标、纹章与 3 套 Kimi 娘定制资产
+│   ├── backendStateTracker.ts  # 将后端事件归并为 5 态陪伴状态
+│   ├── companionStage.ts       # Kimi 娘陪伴舞台与状态贴图切换
+│   ├── themePackRuntime.ts     # 主题包 CSS / Token / 资产注入与热替换
+│   ├── packs/prism-sonata/     # 内置主题包（manifest.json + styles + assets）
+│   └── assets/                 # 原创图标、纹章与 Kimi 娘五态等定制资产
 ├── src-tauri/                  # Tauri v2 + 纯 Rust Windows 原生后端（DWM/JobObject/ConPTY/Win32）
+│   └── src/
+│       ├── browser_webview.rs  # 内嵌 WebView2 子视图浏览器
+│       ├── theme_packs.rs      # 主题包解析、校验、导入导出与热重载快照
+│       ├── terminal.rs         # ConPTY 终端与 wsl:// 主机直连
+│       └── ...                 # DWM / Job Object / 托盘 / 深链接 / Win32 能力
 ├── tools/                      # 零侵入 Vite 注入器与上游契约同步脚本
-├── tests/                      # 287 项前端契约与深度主题自动化测试
+├── tests/                      # Vitest 契约与深度主题自动化测试
 ├── docs/screenshots/           # 实机高清截图
+├── THEME_PACKS.md              # 主题包规范、热加载与制作指南
 └── UPSTREAM_SYNC.md            # 上游合并与契约同步操作手册
 ```

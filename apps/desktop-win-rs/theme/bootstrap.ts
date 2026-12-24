@@ -3,11 +3,20 @@ import {
   installKimiDesktopBridge,
   type PrismThemeConfig,
   type PrismThemePatch,
+  type ThemePackBundle,
 } from '../bridge';
 import { AmbientStageController } from './ambientStage';
 import { PrismAtelierPanel } from './atelierPanel';
+import {
+  ACTIVE_SESSION_EVENT,
+  BACKEND_FRAME_EVENT,
+  BackendCompanionStateMachine,
+  TASK_COMPLETE_HOLD_MS,
+  type CompanionBackendSnapshot,
+} from './backendStateTracker';
 import { KimiCompanionStage } from './companionStage';
 import { SonataAudioEngine } from './sonataAudio';
+import { ThemePackRuntime } from './themePackRuntime';
 import { hasActiveRunInDocument, TitlebarChromeController } from './titlebarChrome';
 import './prism-sonata.css';
 
@@ -68,8 +77,10 @@ function bootPrismSonata(): void {
   const { prism } = installKimiDesktopBridge();
   const audio = new SonataAudioEngine();
   const ambient = new AmbientStageController();
+  const packRuntime = new ThemePackRuntime();
 
   let currentConfig = readCachedConfig();
+  let currentBundle: ThemePackBundle | null = null;
   const darkMedia =
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(prefers-color-scheme: dark)')
@@ -80,8 +91,66 @@ function bootPrismSonata(): void {
   let atelier: PrismAtelierPanel | null = null;
   let chrome: TitlebarChromeController | null = null;
   let companion: KimiCompanionStage | null = null;
+  let backendMachine: BackendCompanionStateMachine | null = null;
+  let completionTimer: number | null = null;
+
+  const hasBackendState = (): boolean => backendMachine?.hasObservedFrames() ?? false;
+
+  const applyCompanionSnapshot = (snapshot: CompanionBackendSnapshot): void => {
+    companion?.setBackendState(snapshot.state, snapshot.detail);
+    if (completionTimer !== null) {
+      window.clearTimeout(completionTimer);
+      completionTimer = null;
+    }
+    if (snapshot.state === 'task-complete') {
+      completionTimer = window.setTimeout(() => {
+        completionTimer = null;
+        backendMachine?.expireComplete();
+      }, TASK_COMPLETE_HOLD_MS);
+    }
+  };
+
+  const notifyCompanionStreaming = (): void => {
+    if (currentConfig.companionMode !== 'full' || hasBackendState()) return;
+    companion?.notifyStreaming();
+  };
+
+  const clearCompanionStreaming = (): void => {
+    if (hasBackendState()) return;
+    companion?.clearStreaming();
+  };
+
+  backendMachine = new BackendCompanionStateMachine();
+  backendMachine.subscribe(applyCompanionSnapshot);
+  window.addEventListener(BACKEND_FRAME_EVENT, (event) => {
+    backendMachine?.consume((event as CustomEvent<unknown>).detail);
+  });
+  window.addEventListener(ACTIVE_SESSION_EVENT, (event) => {
+    const detail = (event as CustomEvent<{ sessionId?: unknown }>).detail;
+    if (typeof detail?.sessionId === 'string') {
+      backendMachine?.onSessionChanged(detail.sessionId);
+    }
+  });
+
+  const applyPackBundle = (bundle: ThemePackBundle | null, announceReload = false): void => {
+    currentBundle = bundle;
+    const resolved = resolveEffectiveTheme(
+      currentConfig,
+      document.documentElement.dataset['colorScheme'],
+      isPrefersDark(),
+    );
+    packRuntime.apply(document, bundle, resolved);
+    const overrides = packRuntime.assetOverrides;
+    atelier?.applyAssets(overrides);
+    chrome?.applyAssets(overrides);
+    companion?.applyAssets(overrides);
+    if (announceReload && bundle !== null) {
+      atelier?.showNotice(`检测到变更，已热重载主题包「${bundle.summary.name}」`);
+    }
+  };
 
   const syncAll = (next: PrismThemeConfig): void => {
+    const packChanged = next.activePackId !== currentConfig.activePackId;
     currentConfig = next;
     writeCachedConfig(next);
     const resolved = applyPrismThemeToDocument(document, next, isPrefersDark());
@@ -90,6 +159,12 @@ function bootPrismSonata(): void {
     atelier?.updateConfig(next);
     chrome?.applyConfig(next);
     companion?.applyConfig(next, resolved);
+    packRuntime.apply(document, currentBundle, resolved);
+    if (packChanged) {
+      void prism.loadThemePackBundle(next.activePackId).then((bundle) => {
+        applyPackBundle(bundle, false);
+      });
+    }
   };
 
   const applyPatch = (patch: PrismThemePatch): void => {
@@ -111,11 +186,64 @@ function bootPrismSonata(): void {
     atelier = new PrismAtelierPanel(currentConfig, {
       onPatch: applyPatch,
       audio,
+      onOpenChange: (open) => {
+        void prism.setBrowserGlobalOccluded(open);
+      },
+      onSelectPack: async (packId) => {
+        applyPatch({ activePackId: packId });
+        const bundle = await prism.loadThemePackBundle(packId);
+        applyPackBundle(bundle, false);
+      },
+      onImportPack: async () => {
+        try {
+          const res = await prism.importThemePack();
+          if (res.canceled) return null;
+          const packs = await prism.listThemePacks();
+          atelier?.updatePacks(packs);
+          if (res.config) syncAll(res.config);
+          if (res.bundle) applyPackBundle(res.bundle, false);
+          return res.pack ? `已导入并热加载主题包「${res.pack.name}」` : '主题包已导入';
+        } catch (err) {
+          return `导入失败：${err instanceof Error ? err.message : String(err)}`;
+        }
+      },
+      onExportPack: async (packId) => {
+        try {
+          const res = await prism.exportThemePack(packId);
+          if (res.canceled) return null;
+          return res.path ? `已导出主题包到 ${res.path}` : '主题包已导出';
+        } catch (err) {
+          return `导出失败：${err instanceof Error ? err.message : String(err)}`;
+        }
+      },
+      onDeletePack: async (packId) => {
+        try {
+          const ok = await prism.deleteThemePack(packId);
+          if (!ok) return null;
+          const packs = await prism.listThemePacks();
+          atelier?.updatePacks(packs);
+          return '已删除自定义主题包';
+        } catch (err) {
+          return `删除失败：${err instanceof Error ? err.message : String(err)}`;
+        }
+      },
+      onOpenPacksDir: async () => {
+        await prism.openThemePacksDir();
+      },
+      onReloadPack: async () => {
+        const [packs, bundle] = await Promise.all([
+          prism.listThemePacks(),
+          prism.loadThemePackBundle(currentConfig.activePackId),
+        ]);
+        atelier?.updatePacks(packs);
+        applyPackBundle(bundle, false);
+        return `已重新加载主题包「${bundle.summary.name}」`;
+      },
     });
     atelier.mount(document.body);
     chrome = new TitlebarChromeController(prism, audio, () => atelier?.toggle());
     chrome.mount(document.body);
-    companion = new KimiCompanionStage(audio, () => atelier?.toggle());
+    companion = new KimiCompanionStage(audio, () => atelier?.toggle(), () => backendMachine?.dismiss());
     companion.mount(document.body);
     syncAll(currentConfig);
 
@@ -142,12 +270,10 @@ function bootPrismSonata(): void {
     const syncRunningFromDom = (): boolean => {
       const running = hasActiveRunInDocument(document);
       if (running) {
-        if (currentConfig.companionMode === 'full') {
-          companion?.notifyStreaming();
-        }
-        chrome?.setRunningState(true, () => companion?.clearStreaming());
+        notifyCompanionStreaming();
+        chrome?.setRunningState(true, clearCompanionStreaming);
       } else {
-        chrome?.setRunningState(false, () => companion?.clearStreaming());
+        chrome?.setRunningState(false, clearCompanionStreaming);
       }
       return running;
     };
@@ -201,17 +327,13 @@ function bootPrismSonata(): void {
 
       if (hasActiveRunInDocument(document)) {
         lastPulseAt = now;
-        if (currentConfig.companionMode === 'full') {
-          companion?.notifyStreaming();
-        }
-        chrome?.setRunningState(true, () => companion?.clearStreaming());
+        notifyCompanionStreaming();
+        chrome?.setRunningState(true, clearCompanionStreaming);
         chrome?.lightRhythmKey();
       } else if (sawDirectStreamingMutation) {
         lastPulseAt = now;
-        if (currentConfig.companionMode === 'full') {
-          companion?.notifyStreaming();
-        }
-        chrome?.pulseRhythmKey(() => companion?.clearStreaming());
+        notifyCompanionStreaming();
+        chrome?.pulseRhythmKey(clearCompanionStreaming);
       }
     });
     streamObserver.observe(document.body, {
@@ -232,9 +354,21 @@ function bootPrismSonata(): void {
 
   void prism.getThemeConfig().then((persisted) => {
     syncAll(persisted);
+    void prism.loadThemePackBundle(persisted.activePackId).then((bundle) => {
+      applyPackBundle(bundle, false);
+    });
+  });
+  void prism.listThemePacks().then((packs) => {
+    atelier?.updatePacks(packs);
   });
   prism.onThemeUpdated((updated) => {
     syncAll(updated);
+  });
+  prism.onThemePacksChanged((packs) => {
+    atelier?.updatePacks(packs);
+  });
+  prism.onThemePackReloaded((bundle) => {
+    applyPackBundle(bundle, true);
   });
   prism.onToggleAtelier(() => {
     atelier?.toggle();

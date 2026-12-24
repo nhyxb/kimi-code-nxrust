@@ -148,6 +148,7 @@ export class DaemonEventSocket {
       try {
         const frame = JSON.parse(String(ev.data)) as WireServerFrame;
         this.tracer.wsEvent?.({ kind: 'in', frame });
+        emitBackendFrameToHost(frame);
         this.handleFrame(frame);
       } catch (error) {
         this.tracer.wsEvent?.({
@@ -225,6 +226,7 @@ export class DaemonEventSocket {
     }
     agents.add(agentId);
     this.clearSubscribeRetry(sessionId);
+    emitActiveSessionToHost(sessionId);
     if (this.connected) this.sendSubscribe(sessionId, [...agents]);
   }
 
@@ -788,4 +790,18 @@ export class DaemonEventSocket {
 
 function taskOutputKey(sessionId: string, agentId: string, taskId: string): string {
   return `${sessionId}\0${agentId}\0${taskId}`;
+}
+
+function emitBackendFrameToHost(frame: WireServerFrame): void {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+  try {
+    window.dispatchEvent(new CustomEvent('kimi:backend-ws-frame', { detail: frame }));
+  } catch {}
+}
+
+function emitActiveSessionToHost(sessionId: string): void {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+  try {
+    window.dispatchEvent(new CustomEvent('kimi:backend-session-active', { detail: { sessionId } }));
+  } catch {}
 }

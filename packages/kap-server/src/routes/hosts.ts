@@ -17,12 +17,14 @@ import {
   hostTestResultSchema,
   listHostsResponseSchema,
   sshConfigHostsResponseSchema,
+  wslDistrosResponseSchema,
 } from '../protocol/rest-hosts';
 import { hostSnapshots, toHostSnapshot, type HostBridgeManager } from '../services/hosts/hostBridgeManager';
 import { hostWireSchema } from '../services/hosts/hostsConfig';
 import { providerCopyResultSchema } from '../services/hosts/hostProviders';
 import { readSshConfigHosts } from '../services/hosts/sshConfigHosts';
 import { HostConnectError, SshKapBridge } from '../services/hosts/sshKapBridge';
+import { listWslDistros } from '../services/hosts/wslDistros';
 
 interface HostsRouteHost {
   get(path: string, options: { preHandler: unknown[]; schema?: Record<string, unknown> }, handler: never): unknown;
@@ -86,6 +88,37 @@ export function registerHostsRoutes(app: HostsRouteHost, core: Scope, manager: H
     },
   );
   app.get(sshHostsRoute.path, sshHostsRoute.options, sshHostsRoute.handler as never);
+
+  const wslDistrosRoute = defineRoute(
+    {
+      method: 'GET',
+      path: '/hosts::wsl-distros',
+      success: {
+        data: wslDistrosResponseSchema,
+      },
+      description: 'List local Windows Subsystem for Linux (WSL) distributions available for connection',
+      tags: ['hosts'],
+    },
+    async (req, reply) => {
+      const result = await listWslDistros();
+      reply.send(
+        okEnvelope(
+          {
+            available: result.available,
+            distros: result.distros.map((distro) => ({
+              name: distro.name,
+              state: distro.state,
+              version: distro.version,
+              is_default: distro.isDefault,
+            })),
+            ...(result.error === undefined ? {} : { error: result.error }),
+          },
+          req.id,
+        ),
+      );
+    },
+  );
+  app.get(wslDistrosRoute.path, wslDistrosRoute.options, wslDistrosRoute.handler as never);
 
   const testRoute = defineRoute(
     {

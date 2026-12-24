@@ -6,6 +6,7 @@ import {
   bootstrap,
   drainLogCloses,
   drainSessionIndexMirror,
+  IConfigService,
   type ITelemetryAppender,
   ITelemetryService,
   IOAuthToolkit,
@@ -142,4 +143,29 @@ describe('server telemetry', () => {
       await shutdownServerTelemetry(telemetry);
     },
   );
+
+  it('hot-disables and re-enables the appender when telemetry config changes', async () => {
+    const app = await bootCore();
+    const telemetry = await initializeServerTelemetry(app, home as string);
+    const config = app.accessor.get(IConfigService);
+    expect(telemetry.appender).toBeDefined();
+    const firstRegistration = telemetry.registration;
+    expect(firstRegistration).toBeDefined();
+    const dispose = vi.spyOn(firstRegistration!, 'dispose');
+
+    await config.set('telemetry', false);
+
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(telemetry.registration).toBeUndefined();
+    expect(telemetry.appender).toBeUndefined();
+
+    await config.set('telemetry', true);
+
+    expect(telemetry.appender).toBeDefined();
+    expect(telemetry.registration).toBeDefined();
+    expect(telemetry.registration).not.toBe(firstRegistration);
+
+    await shutdownServerTelemetry(telemetry);
+    expect(telemetry.appender).toBeUndefined();
+  });
 });

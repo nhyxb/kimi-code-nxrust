@@ -40,9 +40,69 @@ pub enum CompanionMode {
     Off,
 }
 
+pub const BUILTIN_THEME_PACK_ID: &str = "prism-sonata";
+
+fn default_active_pack_id() -> String {
+    BUILTIN_THEME_PACK_ID.to_string()
+}
+
+pub fn sanitize_pack_id(raw: &str) -> Option<String> {
+    let trimmed = raw.trim().to_ascii_lowercase();
+    if trimmed.is_empty() || trimmed.len() > 64 {
+        return None;
+    }
+    let bytes = trimmed.as_bytes();
+    if !bytes[0].is_ascii_alphanumeric() {
+        return None;
+    }
+    if trimmed.ends_with('.') {
+        return None;
+    }
+    if !bytes
+        .iter()
+        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'-' | b'_' | b'.'))
+    {
+        return None;
+    }
+    if trimmed.contains("..") {
+        return None;
+    }
+    let stem = trimmed.split('.').next().unwrap_or("");
+    if matches!(
+        stem,
+        "con"
+            | "prn"
+            | "aux"
+            | "nul"
+            | "com1"
+            | "com2"
+            | "com3"
+            | "com4"
+            | "com5"
+            | "com6"
+            | "com7"
+            | "com8"
+            | "com9"
+            | "lpt1"
+            | "lpt2"
+            | "lpt3"
+            | "lpt4"
+            | "lpt5"
+            | "lpt6"
+            | "lpt7"
+            | "lpt8"
+            | "lpt9"
+    ) {
+        return None;
+    }
+    Some(trimmed)
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PrismThemeConfig {
+    #[serde(default = "default_active_pack_id")]
+    pub active_pack_id: String,
     pub variant: PrismVariant,
     pub backdrop: WindowsBackdrop,
     pub ambient_intensity: AmbientIntensity,
@@ -57,6 +117,7 @@ pub struct PrismThemeConfig {
 impl Default for PrismThemeConfig {
     fn default() -> Self {
         Self {
+            active_pack_id: default_active_pack_id(),
             variant: PrismVariant::Auto,
             backdrop: WindowsBackdrop::Mica,
             ambient_intensity: AmbientIntensity::Subtle,
@@ -71,6 +132,8 @@ impl Default for PrismThemeConfig {
 
 impl PrismThemeConfig {
     pub fn sanitized(mut self) -> Self {
+        self.active_pack_id =
+            sanitize_pack_id(&self.active_pack_id).unwrap_or_else(default_active_pack_id);
         if !self.glass_opacity.is_finite() {
             self.glass_opacity = 0.86;
         }
@@ -103,6 +166,7 @@ impl PrismThemeConfig {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PrismThemePatch {
+    pub active_pack_id: Option<String>,
     pub variant: Option<PrismVariant>,
     pub backdrop: Option<WindowsBackdrop>,
     pub ambient_intensity: Option<AmbientIntensity>,
@@ -116,6 +180,9 @@ pub struct PrismThemePatch {
 impl PrismThemeConfig {
     pub fn apply_patch(&self, patch: PrismThemePatch) -> Self {
         Self {
+            active_pack_id: patch
+                .active_pack_id
+                .unwrap_or_else(|| self.active_pack_id.clone()),
             variant: patch.variant.unwrap_or(self.variant),
             backdrop: patch.backdrop.unwrap_or(self.backdrop),
             ambient_intensity: patch.ambient_intensity.unwrap_or(self.ambient_intensity),

@@ -164,6 +164,7 @@ const ROUTES = {
   testHost: 'local',
   copyProvidersToHost: 'local',
   listHostSshConfig: 'local',
+  listHostWslDistros: 'local',
   getFsHome: 'local',
   listModels: 'local',
   listProviders: 'local',

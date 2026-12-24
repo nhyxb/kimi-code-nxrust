@@ -1322,6 +1322,19 @@ export interface AppSshConfigHosts {
   hosts: AppSshConfigHost[];
 }
 
+export interface AppWslDistro {
+  name: string;
+  state: string;
+  version: number;
+  isDefault: boolean;
+}
+
+export interface AppWslDistros {
+  available: boolean;
+  distros: AppWslDistro[];
+  error?: string;
+}
+
 export interface AppProviderCopyResult {
   providers: string[];
 }
@@ -1359,6 +1372,8 @@ export interface AppConfig {
     rule?: string;
   } | null;
   autoReview?: {
+    enabled?: boolean;
+    inheritCurrentModel?: boolean;
     model?: string;
     effort?: string;
     timeoutMs?: number;
@@ -1385,8 +1400,17 @@ export interface AppConfig {
   warnings?: readonly { domain?: string; message: string }[];
 }
 
-export type AppConfigPatch = Omit<Partial<AppConfig>, 'secondaryModel'> & {
+export interface AutoReviewConfigPatch {
+  enabled?: boolean;
+  inheritCurrentModel?: boolean;
+  model?: string | null;
+  effort?: string | null;
+  timeoutMs?: number | null;
+}
+
+export type AppConfigPatch = Omit<Partial<AppConfig>, 'secondaryModel' | 'autoReview'> & {
   secondaryModel?: SecondaryModelConfigPatch | null;
+  autoReview?: AutoReviewConfigPatch | null;
 };
 
 export interface EditableTextFile {
@@ -2247,6 +2271,7 @@ export interface KimiWebApi {
   connectHost(id: string): Promise<AppHost>;
   testHost(definition: AppHostDefinition, opts?: { signal?: AbortSignal }): Promise<AppHostTestResult>;
   listHostSshConfig(): Promise<AppSshConfigHosts>;
+  listHostWslDistros(): Promise<AppWslDistros>;
   copyProvidersToHost(id: string): Promise<AppProviderCopyResult>;
   getFsHome(): Promise<{ home: string; recentRoots: string[] }>;
   mkdirFs(path: string): Promise<{ path: string }>;

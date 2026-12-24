@@ -2083,7 +2083,7 @@ dependencies = [
 
 [[package]]
 name = "kimi-code-win-rs"
-version = "1.7.2"
+version = "1.8.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -2109,7 +2109,9 @@ dependencies = [
  "tracing-subscriber",
  "url",
  "uuid",
+ "webview2-com",
  "windows 0.58.0",
+ "windows-core 0.62.2",
  "zip",
 ]
 

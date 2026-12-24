@@ -118,9 +118,11 @@ export async function wireDesktopTelemetry(
       getAccessToken: async () => (await auth.getCachedAccessToken()) ?? null,
       getIdentity: () => oauth.resolveIdentity(),
     });
-    telemetry.addAppender(appender);
+    const registration = telemetry.addAppender(appender);
+    let active = true;
     void appender.refreshIdentity();
     setDesktopTrackImpl((event, properties) => {
+      if (!active) return;
       const { session_id, ...eventProperties } = properties ?? {};
       appender.track({
         event,
@@ -140,16 +142,38 @@ export async function wireDesktopTelemetry(
       telemetry.track2('first_launch');
       markFirstLaunchReported();
     }
+    const configSubscription = configService.onDidSectionChange?.((event) => {
+      if (event.domain !== 'telemetry') return;
+      let latest: unknown;
+      try {
+        latest = configService.get('telemetry');
+      } catch {
+        latest = undefined;
+      }
+      if (!isTelemetryConsentEnabled(latest, process.env[DISABLE_ENV]) && active) {
+        active = false;
+        stopDesktopSystemMetrics();
+        setDesktopTrackImpl(null);
+        registration.dispose();
+        appender.stopPeriodicFlush();
+        log.info('[kimi-desktop] telemetry hot-disabled by config update');
+      }
+    });
     log.info('[kimi-desktop] telemetry wired (cloud appender)');
 
     let shutdownOnce: Promise<void> | undefined;
     return {
       shutdown: () =>
         (shutdownOnce ??= (async () => {
+          configSubscription?.dispose();
           stopDesktopSystemMetrics();
-          telemetry.track2('exit', { duration_ms: Date.now() - startedAt });
-          appender.stopPeriodicFlush();
-          await raceTimeout(telemetry.shutdown(), SHUTDOWN_TIMEOUT_MS);
+          if (active) {
+            telemetry.track2('exit', { duration_ms: Date.now() - startedAt });
+            appender.stopPeriodicFlush();
+            await raceTimeout(telemetry.shutdown(), SHUTDOWN_TIMEOUT_MS);
+            registration.dispose();
+            active = false;
+          }
           setDesktopTrackImpl(null);
         })()),
     };

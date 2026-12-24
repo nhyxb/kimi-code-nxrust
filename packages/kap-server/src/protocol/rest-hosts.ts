@@ -40,3 +40,18 @@ export const sshConfigHostsResponseSchema = z.object({
   hosts: z.array(sshConfigHostSchema),
 });
 export type SshConfigHostsResponse = z.infer<typeof sshConfigHostsResponseSchema>;
+
+export const wslDistroSchema = z.object({
+  name: z.string(),
+  state: z.string(),
+  version: z.number(),
+  is_default: z.boolean(),
+});
+export type WslDistroResponse = z.infer<typeof wslDistroSchema>;
+
+export const wslDistrosResponseSchema = z.object({
+  available: z.boolean(),
+  distros: z.array(wslDistroSchema),
+  error: z.string().optional(),
+});
+export type WslDistrosResponse = z.infer<typeof wslDistrosResponseSchema>;

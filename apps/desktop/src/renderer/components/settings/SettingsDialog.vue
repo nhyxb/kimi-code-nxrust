@@ -22,7 +22,7 @@ import {
   nativePath,
   workspaceRootKey,
 } from '../../core/lib';
-import { track } from '../../lib/track';
+import { setTelemetryDisabled, track } from '../../lib/track';
 import DockIconPicker from './DockIconPicker.vue';
 import BrowserSettingsTab from '../browser/BrowserSettingsTab.vue';
 import { copyTextToClipboard, hasDesktopBridge, isLinuxDesktop, isMacosDesktop, isRcLocation, prefersNativeTitleBar, providerDisplayName } from '../../core/lib';
@@ -165,9 +165,11 @@ const uiPluginsLockedByEnv = computed(() => uiPluginsFeature.value?.source === '
 const uiPluginsLocked = computed(() => uiPluginsLockedByEnv.value || labProfilePending.value);
 
 const autoReviewFeature = computed(() => findExperimentalFeature('auto_review'));
-const autoReviewToggleEnabled = computed(
-  () => autoReviewFeature.value?.enabled ?? configStore().experimentalFlags['auto_review'] === true,
-);
+const autoReviewToggleEnabled = computed(() => {
+  const cfgEnabled = effectiveConfig.value?.autoReview?.enabled;
+  if (cfgEnabled !== undefined) return cfgEnabled;
+  return autoReviewFeature.value?.enabled ?? configStore().experimentalFlags['auto_review'] === true;
+});
 const autoReviewLockedByEnv = computed(() => autoReviewFeature.value?.source === 'env');
 const autoReviewLocked = computed(() => autoReviewLockedByEnv.value || labProfilePending.value);
 
@@ -231,6 +233,9 @@ async function onUiPluginsChange(on: boolean): Promise<void> {
 
 async function onAutoReviewChange(on: boolean): Promise<void> {
   if (await configStore().setExperimentalFlag('auto_review', on)) {
+    if (effectiveConfig.value?.autoReview?.enabled !== undefined) {
+      emit('updateConfig', { autoReview: { enabled: on } });
+    }
     track('settings_changed', { key: 'auto-review', value: on ? 'on' : 'off', source_panel: 'settings' });
     if (on && showAutoReviewFallbackNotice.value) {
       void confirm({
@@ -654,20 +659,77 @@ const modelInfoById = computed(() =>
 const effectiveConfig = computed(() => configStore().config ?? props.config ?? null);
 const hasConfiguredAutoReview = computed(() => {
   const model = effectiveConfig.value?.autoReview?.model;
-  return typeof model === 'string' && model.trim().length > 0;
+  return typeof model === 'string' && model.trim().length > 0 && model !== 'inherit';
 });
 const showAutoReviewFallbackNotice = computed(
   () => !signedIn.value && !hasConfiguredAutoReview.value,
 );
 
+const approveForMeEnabled = computed(() => {
+  const cfg = effectiveConfig.value?.autoReview;
+  if (cfg?.enabled !== undefined) return cfg.enabled;
+  return autoReviewToggleEnabled.value;
+});
+
+const approveForMeModelValue = computed(() => {
+  const cfg = effectiveConfig.value?.autoReview;
+  if (cfg?.inheritCurrentModel === true) return 'inherit';
+  const model = cfg?.model?.trim();
+  return model && model !== 'inherit' ? model : 'inherit';
+});
+
+const approveForMeModelOptions = computed(() => [
+  { value: 'inherit', label: t('settings.approveForMeInheritCurrent') },
+  ...modelOptions.value.map((m) => ({
+    value: m.id,
+    label: m.provider ? `${m.label} (${providerDisplayName(m.provider, t, providerCatalog.providers)})` : m.label,
+  })),
+]);
+
+function onApproveForMeToggle(enabled: boolean): void {
+  const currentModel = approveForMeModelValue.value;
+  void configStore().syncApproveForMe(
+    enabled
+      ? currentModel === 'inherit'
+        ? { enabled: true, inheritCurrentModel: true, model: null }
+        : { enabled: true, inheritCurrentModel: false, model: currentModel }
+      : { enabled: false },
+  );
+}
+
+function onApproveForMeModelChange(modelId: string): void {
+  if (modelId === 'inherit' || modelId.trim() === '') {
+    void configStore().syncApproveForMe({ inheritCurrentModel: true, model: null });
+  } else {
+    void configStore().syncApproveForMe({ inheritCurrentModel: false, model: modelId });
+  }
+}
+
 function updateSecondaryModel(patch: SecondaryModelConfigPatch | null): void {
   emit('updateConfig', { secondaryModel: patch });
 }
 
-function toggleTelemetry(): void {
-  const enabled = props.config?.telemetry !== false;
-  track('telemetry_consent_changed', { enabled: !enabled });
-  emit('updateConfig', { telemetry: !enabled } as Partial<AppConfig>);
+function syncUpstreamTelemetryShell(disabled: boolean): void {
+  setTelemetryDisabled(disabled);
+  const prism = (
+    window as { kimiPrism?: { setDisableUpstreamTelemetry?: (v: boolean) => Promise<boolean> } }
+  ).kimiPrism;
+  void prism?.setDisableUpstreamTelemetry?.(disabled);
+}
+
+function setDisableUpstreamTelemetry(disabled: boolean): void {
+  if (disabled) {
+    syncUpstreamTelemetryShell(true);
+    emit('updateConfig', { telemetry: false } as Partial<AppConfig>);
+  } else {
+    syncUpstreamTelemetryShell(false);
+    emit('updateConfig', { telemetry: true } as Partial<AppConfig>);
+    track('telemetry_consent_changed', { enabled: true });
+  }
+}
+
+function toggleTelemetry(enabled: boolean): void {
+  setDisableUpstreamTelemetry(!enabled);
 }
 
 function setSessionRatingPrompts(enabled: boolean): void {
@@ -1090,14 +1152,26 @@ defineExpose({ confirmDiscard });
             <div class="settings-group">
             <label class="row">
               <span class="rlabel">
+                {{ t('settings.disableUpstreamTelemetry') }}
+                <span class="hint">{{ t('settings.disableUpstreamTelemetryHint') }}</span>
+              </span>
+              <Switch
+                :model-value="effectiveConfig?.telemetry === false"
+                :disabled="configSaving"
+                :label="t('settings.disableUpstreamTelemetry')"
+                @update:model-value="setDisableUpstreamTelemetry($event)"
+              />
+            </label>
+            <label class="row">
+              <span class="rlabel">
                 {{ t('settings.telemetry') }}
                 <span class="hint">{{ t('settings.telemetryHint') }}</span>
               </span>
               <Switch
-                :model-value="config.telemetry !== false"
+                :model-value="effectiveConfig?.telemetry !== false"
                 :disabled="configSaving"
                 :label="t('settings.telemetry')"
-                @update:model-value="toggleTelemetry()"
+                @update:model-value="toggleTelemetry($event)"
               />
             </label>
             <label v-if="desktopBridge" class="row">
@@ -1190,6 +1264,39 @@ defineExpose({ confirmDiscard });
             :model-info-by-id="modelInfoById"
             @update="updateSecondaryModel"
           />
+
+          <section v-if="config" class="sec">
+            <h3 class="sec-title">{{ t('settings.approveForMeSection') }}</h3>
+            <div class="settings-group">
+            <label class="row">
+              <span class="rlabel">
+                {{ t('settings.approveForMeToggle') }}
+                <span class="hint">{{ t('settings.approveForMeHint') }}</span>
+              </span>
+              <Switch
+                :model-value="approveForMeEnabled"
+                :disabled="configSaving"
+                :label="t('settings.approveForMeToggle')"
+                @update:model-value="onApproveForMeToggle"
+              />
+            </label>
+            <div class="row">
+              <span class="rlabel">
+                {{ t('settings.approveForMeModel') }}
+                <span class="hint">{{ t('settings.approveForMeModelHint') }}</span>
+              </span>
+              <div class="select-wrap">
+                <Select
+                  :model-value="approveForMeModelValue"
+                  :options="approveForMeModelOptions"
+                  :disabled="configSaving"
+                  :aria-label="t('settings.approveForMeModel')"
+                  @update:model-value="onApproveForMeModelChange"
+                />
+              </div>
+            </div>
+            </div>
+          </section>
 
           <section class="sec">
             <h3 class="sec-title">{{ t('settings.composerSection') }}</h3>

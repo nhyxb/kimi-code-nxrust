@@ -25,11 +25,15 @@ export function createAutoReviewReviewer(
   modes: IAgentPermissionModeService,
   policies: IAgentPermissionPolicyService,
   reviewService: Pick<IAutoReviewService, 'review'>,
+  isEnabledOverride?: () => boolean,
 ): PermissionGateReviewer {
   return async (context, evaluation) => {
     const mode = modes.mode;
+    const enabled = isEnabledOverride !== undefined
+      ? isEnabledOverride()
+      : flags.enabled(AUTO_REVIEW_FLAG_ID);
     if (
-      !flags.enabled(AUTO_REVIEW_FLAG_ID) ||
+      !enabled ||
       mode === 'manual' ||
       (context.toolCall.name !== 'Bash' && !isMcpToolName(context.toolCall.name))
     ) {

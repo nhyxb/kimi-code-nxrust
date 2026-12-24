@@ -161,20 +161,45 @@ export function createBrowserBridge(): BrowserBridge {
     },
     browserLocalPagesAllowed: async () => false,
     browserBack: (browserId) =>
-      invokeTauri<BrowserState>('browser_get_state', { browserId }, { ...EMPTY_BROWSER_STATE }),
+      invokeTauri<BrowserState>('browser_back', { browserId }, { ...EMPTY_BROWSER_STATE }),
     browserForward: (browserId) =>
-      invokeTauri<BrowserState>('browser_get_state', { browserId }, { ...EMPTY_BROWSER_STATE }),
+      invokeTauri<BrowserState>('browser_forward', { browserId }, { ...EMPTY_BROWSER_STATE }),
     browserReload: (browserId) =>
-      invokeTauri<BrowserState>('browser_get_state', { browserId }, { ...EMPTY_BROWSER_STATE }),
-    browserFind: async () => {},
-    browserStopFind: async () => {},
-    browserPrint: async () => false,
-    browserZoom: (browserId) =>
-      invokeTauri<BrowserState>('browser_get_state', { browserId }, { ...EMPTY_BROWSER_STATE }),
+      invokeTauri<BrowserState>('browser_reload', { browserId }, { ...EMPTY_BROWSER_STATE }),
+    browserFind: async (browserId, text, options) => {
+      await invokeTauri<void>(
+        'browser_find',
+        {
+          browserId,
+          text,
+          forward: options?.forward ?? true,
+          findNext: options?.findNext ?? false,
+        },
+        undefined,
+      );
+    },
+    browserStopFind: async (browserId) => {
+      await invokeTauri<void>('browser_stop_find', { browserId }, undefined);
+    },
+    browserPrint: (browserId) => invokeTauri<boolean>('browser_print', { browserId }, false),
+    browserZoom: (browserId, action) =>
+      invokeTauri<BrowserState>(
+        'browser_zoom',
+        { browserId, action },
+        { ...EMPTY_BROWSER_STATE },
+      ),
     browserToggleDeviceMode: (browserId) =>
-      invokeTauri<BrowserState>('browser_get_state', { browserId }, { ...EMPTY_BROWSER_STATE }),
-    browserSetDeviceMode: (browserId) =>
-      invokeTauri<BrowserState>('browser_get_state', { browserId }, { ...EMPTY_BROWSER_STATE }),
+      invokeTauri<BrowserState>(
+        'browser_toggle_device_mode',
+        { browserId },
+        { ...EMPTY_BROWSER_STATE },
+      ),
+    browserSetDeviceMode: (browserId, request) =>
+      invokeTauri<BrowserState>(
+        'browser_set_device_mode',
+        { browserId, request },
+        { ...EMPTY_BROWSER_STATE },
+      ),
     browserCaptureScreenshot: async () => false,
     browserPickAnnotation: async () => null,
     browserCancelAnnotationPick: () => {},
@@ -191,7 +216,9 @@ export function createBrowserBridge(): BrowserBridge {
     browserCopyReceipts: async () => {},
     browserShowAnnotation: async () => ({ located: false }),
     browserHideAnnotation: () => {},
-    browserFocusChrome: async () => {},
+    browserFocusChrome: async () => {
+      await invokeTauri<void>('browser_focus_chrome', undefined, undefined);
+    },
     browserGetSites: async () => {
       const sites = await invokeTauri<unknown[]>('browser_get_sites', undefined, []);
       if (!Array.isArray(sites)) return [];
@@ -273,19 +300,35 @@ export function createBrowserBridge(): BrowserBridge {
     browserWatchDownloads: () => {},
     onBrowserDownloads: (cb) => listenTauriEvent('kimi:browser-downloads', cb),
     browserClearData: (browserId) =>
-      invokeTauri<BrowserState>('browser_get_state', { browserId }, { ...EMPTY_BROWSER_STATE }),
-    browserSetBounds: () => {},
-    browserSetOccluded: async () => {},
-    browserSetFocusEmulation: (browserId) =>
-      invokeTauri<BrowserState>('browser_get_state', { browserId }, { ...EMPTY_BROWSER_STATE }),
+      invokeTauri<BrowserState>('browser_clear_data', { browserId }, { ...EMPTY_BROWSER_STATE }),
+    browserSetBounds: (browserId, bounds) => {
+      invokeTauriFireAndForget('browser_set_bounds', { browserId, bounds });
+    },
+    browserSetOccluded: async (browserId, occluded, preserveFocus) => {
+      await invokeTauri<void>(
+        'browser_set_occluded',
+        { browserId, occluded, preserveFocus: preserveFocus === true },
+        undefined,
+      );
+    },
+    browserSetFocusEmulation: (browserId, enabled) =>
+      invokeTauri<BrowserState>(
+        'browser_set_focus_emulation',
+        { browserId, enabled },
+        { ...EMPTY_BROWSER_STATE },
+      ),
     browserSetControls: () => {},
     onBrowserControlOwnership: (cb) => listenTauriEvent('kimi:browser-control-ownership', cb),
-    browserSetVisible: () => {},
+    browserSetVisible: (browserId, visible) => {
+      invokeTauriFireAndForget('browser_set_visible', { browserId, visible });
+    },
     browserGetSessions: () => invokeTauri('browser_get_sessions', undefined, []),
     browserSaveSessions: async (sessions) => {
       await invokeTauri<void>('browser_save_sessions', { sessions }, undefined);
     },
-    browserSuspend: () => {},
+    browserSuspend: (browserId) => {
+      invokeTauriFireAndForget('browser_suspend', { browserId });
+    },
     browserClose: (browserId) => invokeTauriFireAndForget('browser_close', { browserId }),
     browserClone: (sourceId, targetId) =>
       invokeTauri<BrowserState>(
@@ -295,8 +338,8 @@ export function createBrowserBridge(): BrowserBridge {
       ),
     browserTabCommand: async (request) =>
       invokeTauri<BrowserState>(
-        'browser_get_state',
-        { browserId: request.browserId },
+        'browser_tab_command',
+        { browserId: request.browserId, action: request.action },
         { ...EMPTY_BROWSER_STATE },
       ),
     onBrowserOpenLinkRequested: (cb) => listenTauriEvent('kimi:browser-open-link-requested', cb),
@@ -324,5 +367,8 @@ export function createBrowserBridge(): BrowserBridge {
     onBrowserOverlayHostConfirm: (cb) =>
       listenTauriEvent('kimi:browser-overlay-host-confirm', cb),
     browserOverlayResolveHostConfirm: () => {},
+    browserToastSync: (payload) =>
+      invokeTauriFireAndForget('browser_toast_sync', { payload }),
+    onBrowserToastEvent: (cb) => listenTauriEvent('kimi:browser-toast-event', cb),
   };
 }

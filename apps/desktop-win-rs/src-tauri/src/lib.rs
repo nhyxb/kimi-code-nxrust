@@ -1,4 +1,5 @@
 pub mod browser_compat;
+pub mod browser_webview;
 pub mod commands;
 pub mod deep_link;
 pub mod diagnostics;
@@ -7,9 +8,11 @@ pub mod shell_ui;
 pub mod state;
 pub mod terminal;
 pub mod theme_config;
+pub mod theme_packs;
 pub mod win32;
 
 use browser_compat::BrowserCompatManager;
+use browser_webview::BrowserWebviewHost;
 use commands::RuntimeServices;
 use deep_link::{extract_deep_link_from_args, parse_deep_link, DeepLinkAction};
 use server::{build_renderer_url, ServerSupervisor};
@@ -19,6 +22,7 @@ use std::sync::Arc;
 use tauri::{Emitter, Manager, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
 use terminal::TerminalManager;
+use theme_packs::ThemePackManager;
 use win32::dwm::apply_window_appearance;
 use win32::power::PowerController;
 
@@ -54,6 +58,11 @@ pub fn run() {
     let browser = Arc::new(BrowserCompatManager::new(
         core.paths.browser_state_file.clone(),
     ));
+    let browser_views = Arc::new(BrowserWebviewHost::new(
+        Arc::clone(&browser),
+        core.paths.data_dir.join("browser-profile"),
+    ));
+    let theme_packs = Arc::new(ThemePackManager::new(core.paths.themes_dir.clone()));
 
     let services = RuntimeServices {
         core: Arc::clone(&core),
@@ -61,14 +70,18 @@ pub fn run() {
         terminal: Arc::clone(&terminal),
         power: Arc::clone(&power),
         browser: Arc::clone(&browser),
+        browser_views: Arc::clone(&browser_views),
+        theme_packs: Arc::clone(&theme_packs),
     };
 
     let core_setup = Arc::clone(&core);
     let server_setup = Arc::clone(&server);
+    let theme_packs_setup = Arc::clone(&theme_packs);
     let core_menu = Arc::clone(&core);
     let core_events = Arc::clone(&core);
     let terminal_exit = Arc::clone(&terminal);
     let server_exit = Arc::clone(&server);
+    let browser_views_exit = Arc::clone(&browser_views);
 
     let app = tauri::Builder::default()
         .manage(services)
@@ -132,12 +145,58 @@ pub fn run() {
 
                 #[cfg(windows)]
                 if let Ok(hwnd) = win.hwnd() {
-                    apply_window_appearance(
-                        hwnd.0 as isize,
-                        is_dark,
-                        theme.backdrop,
-                        theme.dwm_border_rgb(is_dark),
-                    );
+                    let border_rgb = if matches!(
+                        theme.variant,
+                        theme_config::PrismVariant::Classic
+                    ) {
+                        theme.dwm_border_rgb(is_dark)
+                    } else {
+                        theme_packs_setup
+                            .dwm_border_for_pack(&theme.active_pack_id, is_dark)
+                            .unwrap_or_else(|| theme.dwm_border_rgb(is_dark))
+                    };
+                    apply_window_appearance(hwnd.0 as isize, is_dark, theme.backdrop, border_rgb);
+                }
+
+                // Hot-reload watcher for external theme packs under %LOCALAPPDATA%\KimiCodeWinRs\themes
+                {
+                    let handle_watch = handle.clone();
+                    let core_watch = Arc::clone(&core_setup);
+                    let packs_watch = Arc::clone(&theme_packs_setup);
+                    tauri::async_runtime::spawn(async move {
+                        let mut last_dir_token = packs_watch.dir_snapshot_token();
+                        let mut last_active_id = core_watch.get_theme().active_pack_id;
+                        let mut last_bundle_rev =
+                            packs_watch.load_bundle(&last_active_id).revision;
+                        let mut interval =
+                            tokio::time::interval(std::time::Duration::from_millis(900));
+                        loop {
+                            interval.tick().await;
+                            let current_active_id = core_watch.get_theme().active_pack_id;
+                            if current_active_id != last_active_id {
+                                last_active_id = current_active_id;
+                                last_bundle_rev =
+                                    packs_watch.load_bundle(&last_active_id).revision;
+                            }
+                            let next_dir_token = packs_watch.dir_snapshot_token();
+                            if next_dir_token != last_dir_token {
+                                last_dir_token = next_dir_token;
+                                let packs = packs_watch.list_packs();
+                                let _ = handle_watch.emit("prism:theme-packs-changed", &packs);
+                                let bundle = packs_watch.load_bundle(&last_active_id);
+                                if bundle.revision != last_bundle_rev {
+                                    last_bundle_rev = bundle.revision.clone();
+                                    commands::apply_dwm_from_state(
+                                        &handle_watch,
+                                        &core_watch,
+                                        &packs_watch,
+                                    );
+                                    let _ =
+                                        handle_watch.emit("prism:theme-pack-reloaded", &bundle);
+                                }
+                            }
+                        }
+                    });
                 }
 
                 let handle_boot = handle.clone();
@@ -145,7 +204,7 @@ pub fn run() {
                 let server_boot = Arc::clone(&server_setup);
                 tauri::async_runtime::spawn(async move {
                     let resource_dir = handle_boot.path().resource_dir().ok();
-                    let env_overrides = {
+                    let mut env_overrides = {
                         let guard = core_boot.ui.lock().unwrap_or_else(|e| e.into_inner());
                         if guard.runtime_env_enabled {
                             guard.runtime_env_overrides.clone()
@@ -153,6 +212,17 @@ pub fn run() {
                             std::collections::HashMap::new()
                         }
                     };
+                    let telemetry_disabled = core_boot
+                        .ui
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .disable_upstream_telemetry;
+                    if telemetry_disabled {
+                        env_overrides.insert(
+                            "KIMI_WINRS_INITIAL_DISABLE_TELEMETRY".to_string(),
+                            "1".to_string(),
+                        );
+                    }
                     let cors = vec![
                         "http://tauri.localhost".to_string(),
                         "https://tauri.localhost".to_string(),
@@ -297,6 +367,12 @@ pub fn run() {
             commands::get_runtime_config,
             commands::get_prism_theme,
             commands::update_prism_theme,
+            commands::list_theme_packs,
+            commands::load_theme_pack_bundle,
+            commands::import_theme_pack,
+            commands::export_theme_pack,
+            commands::delete_theme_pack,
+            commands::open_theme_packs_dir,
             commands::window_control,
             commands::set_theme,
             commands::popup_windows_menu,
@@ -346,11 +422,14 @@ pub fn run() {
             commands::renderer_log,
             commands::report_startup_milestone,
             commands::track_event,
+            commands::get_disable_upstream_telemetry,
+            commands::set_disable_upstream_telemetry,
             commands::create_native_terminal,
             commands::native_terminal_input,
             commands::native_terminal_resize,
             commands::close_native_terminal,
             commands::inspect_native_terminals,
+            commands::list_wsl_distros,
             commands::list_screenshot_windows,
             commands::capture_screenshot,
             commands::fetch_provider_models,
@@ -358,6 +437,24 @@ pub fn run() {
             commands::browser_save_sessions,
             commands::browser_get_state,
             commands::browser_navigate,
+            commands::browser_back,
+            commands::browser_forward,
+            commands::browser_reload,
+            commands::browser_zoom,
+            commands::browser_find,
+            commands::browser_stop_find,
+            commands::browser_print,
+            commands::browser_set_bounds,
+            commands::browser_set_visible,
+            commands::browser_set_occluded,
+            commands::browser_set_global_occluded,
+            commands::browser_focus_chrome,
+            commands::browser_set_focus_emulation,
+            commands::browser_toggle_device_mode,
+            commands::browser_set_device_mode,
+            commands::browser_tab_command,
+            commands::browser_clear_data,
+            commands::browser_suspend,
             commands::browser_clone,
             commands::browser_close,
             commands::browser_get_data,
@@ -374,12 +471,16 @@ pub fn run() {
             commands::browser_get_downloads,
             commands::browser_clear_downloads,
             commands::browser_remove_download,
+            commands::browser_toast_sync,
+            commands::open_plugin_debug_window,
+            commands::toggle_plugin_debug_devtools,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Kimi Code Windows Rust application");
 
-    app.run(move |_handle, event| {
+    app.run(move |handle, event| {
         if let tauri::RunEvent::Exit = event {
+            browser_views_exit.close_all(handle);
             terminal_exit.close_all();
             server_exit.shutdown_sync();
         }

@@ -25,6 +25,7 @@ import type {
   AppHostConnectFailure,
   AppHostDefinition,
   AppHostTestResult,
+  AppWslDistros,
   AppModel,
   AppProvider,
   AppProviderDetail,
@@ -2448,6 +2449,24 @@ export class DaemonKimiWebApi implements KimiWebApi {
     };
   }
 
+  async listHostWslDistros(): Promise<AppWslDistros> {
+    const data = await this.http.get<{
+      available: boolean;
+      distros: Array<{ name: string; state: string; version: number; is_default: boolean }>;
+      error?: string;
+    }>('/hosts:wsl-distros');
+    return {
+      available: data.available,
+      distros: data.distros.map((distro) => ({
+        name: distro.name,
+        state: distro.state,
+        version: distro.version,
+        isDefault: distro.is_default,
+      })),
+      ...(data.error === undefined ? {} : { error: data.error }),
+    };
+  }
+
   async copyProvidersToHost(id: string): Promise<AppProviderCopyResult> {
     return this.http.post<AppProviderCopyResult>('/hosts:copy-providers', { id }, { timeoutMs: 180_000 });
   }
@@ -2607,6 +2626,7 @@ export class DaemonKimiWebApi implements KimiWebApi {
       defaultProvider: 'default_provider',
       defaultModel: 'default_model',
       secondaryModel: 'secondary_model',
+      autoReview: 'auto_review',
       models: 'models',
       thinking: 'thinking',
       planMode: 'plan_mode',
@@ -2630,7 +2650,18 @@ export class DaemonKimiWebApi implements KimiWebApi {
     for (const [key, value] of Object.entries(patch)) {
       const wireKey = keyMap[key as keyof AppConfig];
       if (wireKey !== undefined) {
-        wirePatch[wireKey] = value;
+        if (wireKey === 'auto_review' && value !== null && typeof value === 'object' && !Array.isArray(value)) {
+          const src = value as Record<string, unknown>;
+          const mapped: Record<string, unknown> = {};
+          if ('enabled' in src) mapped['enabled'] = src['enabled'];
+          if ('inheritCurrentModel' in src) mapped['inherit_current_model'] = src['inheritCurrentModel'];
+          if ('model' in src) mapped['model'] = src['model'];
+          if ('effort' in src) mapped['effort'] = src['effort'];
+          if ('timeoutMs' in src) mapped['timeout_ms'] = src['timeoutMs'];
+          wirePatch[wireKey] = mapped;
+        } else {
+          wirePatch[wireKey] = value;
+        }
       }
     }
     const data = await this.http.post<WireConfig>('/config', wirePatch);

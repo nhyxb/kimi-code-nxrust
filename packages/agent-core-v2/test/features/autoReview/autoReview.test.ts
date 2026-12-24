@@ -1371,3 +1371,152 @@ describe('autoReview cloud config', () => {
     }
   });
 });
+
+describe('SessionAutoReviewService approve-for-me defaults', () => {
+  const plainModel = {
+    protocol: 'anthropic',
+    endpoint: { baseUrl: 'https://example.test' },
+    spec: {
+      provider: 'p',
+      name: 'wire-model',
+      capability: { image_in: false, video_in: false, audio_in: false, thinking: true, tool_use: true },
+      maxContextSize: 100_000,
+      thinking: { alwaysThinking: false },
+    },
+    maxOutputSize: 8192,
+  } as Model;
+  const managedModel = {
+    ...plainModel,
+    providerName: 'managed:kimi-code',
+    providerType: 'kimi',
+    endpoint: { baseUrl: 'https://api.kimi.com/coding/v1' },
+    spec: {
+      ...plainModel.spec,
+      provider: 'managed:kimi-code',
+      name: 'kimi-primary',
+      thinking: { alwaysThinking: true },
+    },
+  } as Model;
+
+  beforeEach(() => {
+    vi.stubEnv('KIMI_CODE_APPROVE_FOR_ME', undefined);
+  });
+
+  function makeService(options: {
+    readonly autoReview?: Record<string, unknown>;
+    readonly telemetry?: boolean;
+    readonly flagEnabled?: boolean;
+    readonly catalogModels?: Readonly<Record<string, Model>>;
+    readonly cloud?: AutoReviewCloudConfig;
+  } = {}) {
+    const load = vi.fn(async () => options.cloud);
+    const models = options.catalogModels ?? {};
+    const config = new StubConfigService({
+      ...(options.autoReview === undefined ? {} : { [AUTO_REVIEW_SECTION]: options.autoReview }),
+      ...(options.telemetry === undefined ? {} : { telemetry: options.telemetry }),
+    });
+    const service = new SessionAutoReviewService(
+      stubFlag(options.flagEnabled ?? false),
+      config,
+      {
+        get: (alias: string) => {
+          const model = models[alias];
+          if (model === undefined) throw new Error(`Unknown model: ${alias}`);
+          return model;
+        },
+        aliases: () => Object.keys(models),
+        findByName: (name: string) =>
+          Object.entries(models)
+            .filter(([, model]) => model.spec.name === name)
+            .map(([alias]) => alias),
+      } as unknown as IProviderCatalogService,
+      { record: (async () => {}) as ISessionUsageService['record'] } as unknown as ISessionUsageService,
+      { sessionId: 'session-1' } as ISessionContext,
+      {
+        ready: Promise.resolve(),
+        agentsMd: '',
+        agentsMdPaths: [],
+        onDidChange: () => toDisposable(() => {}),
+      } as unknown as ISessionInstructionsProvider,
+      { _serviceBrand: undefined, load } as IAutoReviewCloudConfigService,
+    );
+    return { service, load };
+  }
+
+  it('activates autoReview from config.enabled even when the experimental flag is off', () => {
+    const { service } = makeService({
+      autoReview: { enabled: true },
+      flagEnabled: false,
+      catalogModels: { 'main-model': plainModel },
+    });
+
+    expect(service.isEnabled()).toBe(true);
+  });
+
+  it('inherits mainModelAlias without consulting cloud config when enabled and no model is set', async () => {
+    const { service, load } = makeService({
+      autoReview: { enabled: true },
+      flagEnabled: false,
+      catalogModels: {
+        'kimi-code/kimi-primary': managedModel,
+        'kimi-code/kimi-fast': { ...managedModel, spec: { ...managedModel.spec, name: 'kimi-fast' } } as Model,
+      },
+      cloud: { model: 'kimi-fast', effort: 'high', timeout_ms: 45_000 },
+    });
+
+    const binding = await service.resolveBinding('kimi-code/kimi-primary', signal);
+
+    expect(binding.modelAlias).toBe('kimi-code/kimi-primary');
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['inheritCurrentModel', { enabled: true, inheritCurrentModel: true }],
+    ['model = inherit', { enabled: true, model: 'inherit' }],
+  ] as const)('inherits mainModelAlias when %s is set', async (_label, autoReview) => {
+    const { service, load } = makeService({
+      autoReview,
+      catalogModels: {
+        'kimi-code/kimi-primary': managedModel,
+        'kimi-code/kimi-fast': { ...managedModel, spec: { ...managedModel.spec, name: 'kimi-fast' } } as Model,
+      },
+      cloud: { model: 'kimi-fast', timeout_ms: 45_000 },
+    });
+
+    const binding = await service.resolveBinding('kimi-code/kimi-primary', signal);
+
+    expect(binding.modelAlias).toBe('kimi-code/kimi-primary');
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('uses an explicit reviewer model instead of inheriting the main model', async () => {
+    const { service, load } = makeService({
+      autoReview: { enabled: true, model: 'custom-reviewer' },
+      catalogModels: {
+        'main-model': plainModel,
+        'custom-reviewer': plainModel,
+      },
+    });
+
+    const binding = await service.resolveBinding('main-model', signal);
+
+    expect(binding.modelAlias).toBe('custom-reviewer');
+    expect(binding.modelAlias).not.toBe('main-model');
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('skips cloud config and falls back to mainModelAlias when telemetry is disabled and no review model is set', async () => {
+    const { service, load } = makeService({
+      autoReview: {},
+      telemetry: false,
+      flagEnabled: true,
+      catalogModels: { 'kimi-code/kimi-primary': managedModel },
+      cloud: { model: 'kimi-code/kimi-fast', timeout_ms: 45_000 },
+    });
+
+    const binding = await service.resolveBinding('kimi-code/kimi-primary', signal);
+
+    expect(binding.modelAlias).toBe('kimi-code/kimi-primary');
+    expect(load).not.toHaveBeenCalled();
+  });
+});

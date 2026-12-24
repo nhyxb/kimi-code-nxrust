@@ -466,6 +466,57 @@ impl BrowserCompatManager {
         Self::persist_locked(&self.file_path, &guard);
     }
 
+    pub fn get_preferences(&self) -> BrowserPreferences {
+        self.store
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .preferences
+            .clone()
+    }
+
+    pub fn set_state(&self, browser_id: &str, state: Value) {
+        self.states
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(browser_id.to_string(), state);
+    }
+
+    pub fn record_visit(&self, url: &str, title: &str) {
+        let Some(origin) = normalize_site_origin(url) else {
+            return;
+        };
+        let now = now_unix_ms();
+        let mut guard = self.store.lock().unwrap_or_else(|e| e.into_inner());
+        let mut site = normalize_site_value(&origin, guard.sites.get(&origin));
+        if let Some(obj) = site.as_object_mut() {
+            obj.insert("lastVisitedAt".to_string(), json!(now));
+        }
+        guard.sites.insert(origin, site);
+        let display_title = if title.trim().is_empty() { url } else { title };
+        // Deduplicate immediate consecutive identical URL visit by refreshing title/timestamp
+        if let Some(first) = guard.history.first_mut() {
+            if first.get("url").and_then(|v| v.as_str()) == Some(url) {
+                if let Some(obj) = first.as_object_mut() {
+                    obj.insert("title".to_string(), Value::String(display_title.to_string()));
+                    obj.insert("visitedAt".to_string(), json!(now));
+                }
+                Self::persist_locked(&self.file_path, &guard);
+                return;
+            }
+        }
+        guard.history.insert(
+            0,
+            json!({
+                "id": format!("history-{now}-{}", uuid::Uuid::new_v4()),
+                "url": url,
+                "title": display_title,
+                "visitedAt": now
+            }),
+        );
+        guard.history.truncate(MAX_HISTORY_ITEMS);
+        Self::persist_locked(&self.file_path, &guard);
+    }
+
     pub fn get_state(&self, browser_id: &str) -> Value {
         self.states
             .lock()

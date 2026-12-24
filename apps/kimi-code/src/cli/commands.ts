@@ -64,6 +64,7 @@ export function createProgram(
     .option('-c, --continue', 'Continue the previous session for the working directory.', false)
     .addOption(new Option('-C').hideHelp().default(false))
     .option('-y, --yolo', 'Start in Ask When Needed mode: routine edits and commands run automatically; risky actions, questions, and plans still ask.', false)
+    .option('--approve-for-me', 'Start in Approve for me mode: route tool approvals through an AI reviewer (inherits current model by default).', false)
     .option('--auto', 'Start in Never Ask mode: everything runs and is decided automatically; only plans in Plan mode wait for your review.', false)
     .addOption(
       new Option(
@@ -213,7 +214,13 @@ export function createProgram(
 
     const rawSession = raw['session'] ?? raw['resume'];
     const sessionValue = rawSession === true ? '' : (rawSession as string | undefined);
-    const yoloValue = raw['yolo'] === true || raw['yes'] === true || raw['autoApprove'] === true;
+    const approveForMeValue = raw['approveForMe'] === true;
+    const isPromptInvocation = raw['prompt'] !== undefined;
+    const yoloValue =
+      raw['yolo'] === true ||
+      raw['yes'] === true ||
+      raw['autoApprove'] === true ||
+      (approveForMeValue && raw['auto'] !== true && !isPromptInvocation);
     const autoValue = raw['auto'] === true;
 
     const opts: CLIOptions = {
@@ -221,6 +228,7 @@ export function createProgram(
       continue: raw['continue'] === true || raw['C'] === true,
       yolo: yoloValue,
       auto: autoValue,
+      ...(approveForMeValue ? { approveForMe: true } : {}),
       plan: raw['plan'] as boolean,
       model: raw['model'] as string | undefined,
       outputFormat: raw['outputFormat'] as CLIOptions['outputFormat'],

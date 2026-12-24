@@ -3,7 +3,7 @@ import { invokeTauri, listenTauriEvent } from './tauriRuntime';
 
 const EMPTY_PR_PREVIEW = {
   available: false,
-  hostVersion: '1.7.2',
+  hostVersion: '1.8.0',
   active: null,
   lastRollback: null,
   update: null,

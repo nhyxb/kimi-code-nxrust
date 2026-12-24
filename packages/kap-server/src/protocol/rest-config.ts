@@ -37,6 +37,7 @@ const configFieldsSchema = z.object({
   background: z.unknown().optional(),
   subagent: z.unknown().optional(),
   secondary_model: z.unknown().optional(),
+  auto_review: z.unknown().optional(),
   experimental: experimentalConfigSchema.optional(),
   telemetry: z.boolean().optional(),
   disable_feedback_survey: z.boolean().optional(),

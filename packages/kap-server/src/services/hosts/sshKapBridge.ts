@@ -7,6 +7,12 @@ import type { HostEntry } from '@moonshot-ai/agent-core-v2';
 import { HOST_API_LEVEL, HOST_PROTOCOL_VERSION } from './hostProtocol';
 import type { HostSession } from './hostSession';
 import { StdioHostSession } from './stdioHostSession';
+import {
+  classifyWslFailure,
+  decodeWslOutputBuffer,
+  parseWslHostTarget,
+  wslKimiShellCommand,
+} from './wslDistros';
 
 export type HostStatus = 'pending' | 'connecting' | 'ready' | 'disconnected';
 
@@ -157,11 +163,11 @@ interface SshResult {
   readonly stderr: string;
 }
 
-function sshFailure(result: SshResult): HostConnectError {
+function sshFailure(result: SshResult, isWsl = false): HostConnectError {
   const detail = result.stderr.trim() || result.stdout.trim().slice(-MAX_STDOUT_DIAGNOSTIC_CHARS);
   return new HostConnectError(
-    classifySshFailure(result.stderr, result.code),
-    detail || `ssh exited with code ${String(result.code)}`,
+    isWsl ? classifyWslFailure(result.stderr, result.code) : classifySshFailure(result.stderr, result.code),
+    detail || `${isWsl ? 'wsl' : 'ssh'} exited with code ${String(result.code)}`,
     readVersionLine(result.stdout),
   );
 }
@@ -247,6 +253,7 @@ function createProcessStream(child: ChildProcess, initial: Buffer): Duplex {
 
 export interface SshKapBridgeOptions {
   readonly sshProgram?: string;
+  readonly wslProgram?: string;
   readonly env?: NodeJS.ProcessEnv;
   readonly onChange?: () => void;
 }
@@ -263,6 +270,7 @@ export class SshKapBridge {
   private disposed = false;
   private reconnectAbort: AbortController | undefined;
   private readonly sshProgram: string;
+  private readonly wslProgram: string;
   private readonly env: NodeJS.ProcessEnv;
 
   constructor(
@@ -270,7 +278,31 @@ export class SshKapBridge {
     private readonly options: SshKapBridgeOptions = {},
   ) {
     this.sshProgram = options.sshProgram ?? 'ssh';
+    this.wslProgram = options.wslProgram ?? 'wsl.exe';
     this.env = options.env ?? process.env;
+  }
+
+  private transportSpec(subcommand: string): { program: string; args: string[]; isWsl: boolean } {
+    const wsl = parseWslHostTarget(this.entry.host);
+    if (wsl !== null) {
+      const args = ['-d', wsl.distro];
+      if (wsl.user !== undefined) {
+        args.push('-u', wsl.user);
+      }
+      args.push('--exec', 'bash', '-lc', wslKimiShellCommand(this.entry.remoteBin, subcommand));
+      return { program: this.wslProgram, args, isWsl: true };
+    }
+    return {
+      program: this.sshProgram,
+      args: [
+        '-T',
+        ...SSH_OPTIONS,
+        ...identityArgs(this.entry),
+        this.entry.host,
+        remoteKimiCommand(this.entry.remoteBin, subcommand),
+      ],
+      isWsl: false,
+    };
   }
 
   get status(): HostStatus {
@@ -359,18 +391,10 @@ export class SshKapBridge {
   }
 
   async probe(): Promise<void> {
-    const result = await this.collect(
-      [
-        '-T',
-        ...SSH_OPTIONS,
-        ...identityArgs(this.entry),
-        this.entry.host,
-        remoteKimiCommand(this.entry.remoteBin, 'server ensure-daemon --probe'),
-      ],
-      VERSION_TIMEOUT_MS,
-    );
+    const spec = this.transportSpec('server ensure-daemon --probe');
+    const result = await this.collect(spec.program, spec.args, VERSION_TIMEOUT_MS, spec.isWsl);
     if (checkBootstrapOutput(result.stdout)) return;
-    throw sshFailure(result);
+    throw sshFailure(result, spec.isWsl);
   }
 
   private update(status: HostStatus, failure?: HostConnectFailure, error?: string): void {
@@ -410,17 +434,12 @@ export class SshKapBridge {
   private openSession(): Promise<ActiveHostSession> {
     if (this.disposed) return Promise.reject(new HostConnectError('unknown', 'host bridge disposed'));
     return new Promise<ActiveHostSession>((resolve, reject) => {
-      const child = spawn(
-        this.sshProgram,
-        [
-          '-T',
-          ...SSH_OPTIONS,
-          ...identityArgs(this.entry),
-          this.entry.host,
-          remoteKimiCommand(this.entry.remoteBin, 'server ensure-daemon'),
-        ],
-        { stdio: ['pipe', 'pipe', 'pipe'], env: this.env },
-      );
+      const spec = this.transportSpec('server ensure-daemon');
+      const child = spawn(spec.program, spec.args, {
+        stdio: ['pipe', 'pipe', 'pipe'],
+        env: this.env,
+        windowsHide: spec.isWsl,
+      });
       this.track(child);
       if (this.disposed) {
         child.kill();
@@ -430,11 +449,12 @@ export class SshKapBridge {
 
       let bootstrap = Buffer.alloc(0);
       let preMarkerStdout = '';
-      let stderr = '';
+      const stderrChunks: Buffer[] = [];
+      let stderrExtra = '';
       let settled = false;
       let activeSession: ActiveHostSession | undefined;
       const timer = setTimeout(() => {
-        stderr += '\nssh timed out';
+        stderrExtra += spec.isWsl ? '\nwsl timed out' : '\nssh timed out';
         child.kill();
       }, BOOTSTRAP_TIMEOUT_MS);
       const finishReject = (error: HostConnectError): void => {
@@ -489,18 +509,21 @@ export class SshKapBridge {
         }
       });
 
-      child.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
-        stderr += chunk;
+      child.stderr?.on('data', (chunk: Buffer) => {
+        stderrChunks.push(chunk);
       });
       child.on('error', (error) => {
-        stderr += error.message;
+        stderrExtra += error.message;
       });
       child.on('close', (code) => {
         clearTimeout(timer);
         if (!settled) {
           settled = true;
           preMarkerStdout ||= bootstrap.toString('utf8');
-          reject(sshFailure({ code, stdout: preMarkerStdout, stderr }));
+          const rawStderr = Buffer.concat(stderrChunks);
+          const decodedStderr =
+            (spec.isWsl ? decodeWslOutputBuffer(rawStderr) : rawStderr.toString('utf8')) + stderrExtra;
+          reject(sshFailure({ code, stdout: preMarkerStdout, stderr: decodedStderr }, spec.isWsl));
           return;
         }
         if (activeSession !== undefined) {
@@ -550,27 +573,41 @@ export class SshKapBridge {
     });
   }
 
-  private collect(args: readonly string[], timeoutMs: number): Promise<SshResult> {
+  private collect(
+    program: string,
+    args: readonly string[],
+    timeoutMs: number,
+    isWsl = false,
+  ): Promise<SshResult> {
     return new Promise((resolve) => {
-      const child = spawn(this.sshProgram, args, { stdio: ['ignore', 'pipe', 'pipe'], env: this.env });
+      const child = spawn(program, args, {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: this.env,
+        windowsHide: isWsl,
+      });
       this.track(child);
-      let stdout = '';
-      let stderr = '';
+      const stdoutChunks: Buffer[] = [];
+      const stderrChunks: Buffer[] = [];
+      let stderrExtra = '';
       const timer = setTimeout(() => {
-        stderr += '\nssh timed out';
+        stderrExtra += isWsl ? '\nwsl timed out' : '\nssh timed out';
         child.kill();
       }, timeoutMs);
-      child.stdout?.setEncoding('utf8').on('data', (chunk: string) => {
-        stdout += chunk;
+      child.stdout?.on('data', (chunk: Buffer) => {
+        stdoutChunks.push(chunk);
       });
-      child.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
-        stderr += chunk;
+      child.stderr?.on('data', (chunk: Buffer) => {
+        stderrChunks.push(chunk);
       });
       child.on('error', (error) => {
-        stderr += error.message;
+        stderrExtra += error.message;
       });
       child.once('close', (code) => {
         clearTimeout(timer);
+        const stdoutBuf = Buffer.concat(stdoutChunks);
+        const stderrBuf = Buffer.concat(stderrChunks);
+        const stdout = isWsl ? decodeWslOutputBuffer(stdoutBuf) : stdoutBuf.toString('utf8');
+        const stderr = (isWsl ? decodeWslOutputBuffer(stderrBuf) : stderrBuf.toString('utf8')) + stderrExtra;
         resolve({ code, stdout, stderr });
       });
     });

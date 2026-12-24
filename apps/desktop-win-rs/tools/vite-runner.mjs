@@ -14,12 +14,11 @@ const bootstrapEntry = resolve(appRoot, 'theme/bootstrap.ts');
 const desktopRequire = createRequire(resolve(upstreamDesktopRoot, 'package.json'));
 const viteEntry = desktopRequire.resolve('vite');
 const presetEntry = desktopRequire.resolve('@moonshot-ai/vite-preset');
-const appUiPkg = desktopRequire.resolve('@moonshot-ai/app-ui/package.json');
 
 const { build, createServer } = await import(pathToFileURL(viteEntry).href);
 const { kimiRendererViteConfig } = await import(pathToFileURL(presetEntry).href);
 
-const iconsDir = resolve(dirname(appUiPkg), 'src/icons/kimi');
+const iconsDir = resolve(rendererRoot, 'ui/icons/kimi');
 const upstreamPkg = JSON.parse(readFileSync(resolve(upstreamDesktopRoot, 'package.json'), 'utf-8'));
 
 const VIRTUAL_BOOTSTRAP_ID = 'virtual:nxrust-bootstrap';

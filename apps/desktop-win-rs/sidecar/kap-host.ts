@@ -92,7 +92,7 @@ async function main(): Promise<void> {
     process.env['KIMI_WINRS_SERVER_VERSION'] ??
     (typeof __KIMI_CORE_VERSION__ === 'string' && __KIMI_CORE_VERSION__.length > 0
       ? __KIMI_CORE_VERSION__
-      : '1.7.2-win-rs');
+      : '1.8.0-win-rs');
 
   const handle = await startServer({
     host: '127.0.0.1',

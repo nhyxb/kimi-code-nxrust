@@ -1,8 +1,9 @@
 import { getClientApi, getDeviceApi } from '../client/api';
 import { computed, ref, shallowReactive } from 'vue';
 import { defineStore } from 'pinia';
-import type { AppHost, AppHostDefinition, AppHostTestResult, AppProviderCopyResult, AppSshConfigHosts, KimiWebApi, OAuthLoginStartResult, OAuthRegion } from '../../core/api';
+import type { AppHost, AppHostDefinition, AppHostTestResult, AppProviderCopyResult, AppSshConfigHosts, AppWslDistros, KimiWebApi, OAuthLoginStartResult, OAuthRegion } from '../../core/api';
 import { hostDisplayName, hostDisplayState, isHostBlocked, logWarn, type HostDisplayState } from '../../core/lib';
+import { configStore } from './config';
 import { modelsStore } from './models';
 import { clientPinia } from './pinia';
 
@@ -73,7 +74,15 @@ export const useHostsStore = defineStore('kimi.hosts', () => {
       if (displayState(id) !== 'ready') feedbackSupport.delete(id);
       else if (!feedbackSupport.has(id)) void loadFeedbackSupport(id);
     }
-    for (const hostId of becameReady) void loadAccount(hostId);
+    for (const hostId of becameReady) {
+      void loadAccount(hostId);
+      const cfg = configStore();
+      const approveEnabled =
+        cfg.config?.autoReview?.enabled ?? cfg.experimentalFlags['auto_review'] === true;
+      if (approveEnabled) {
+        void cfg.syncApproveForMeToHost(hostId, true);
+      }
+    }
     for (const hostId of Object.keys(providerCopies.value)) {
       if (byId.value[hostId] === undefined) setProviderCopy(hostId, undefined);
     }
@@ -121,6 +130,10 @@ export const useHostsStore = defineStore('kimi.hosts', () => {
 
   function loadSshConfig(): Promise<AppSshConfigHosts> {
     return getClientApi().listHostSshConfig();
+  }
+
+  function loadWslDistros(): Promise<AppWslDistros> {
+    return getClientApi().listHostWslDistros();
   }
 
   function setProviderCopy(hostId: string, copy: HostProviderCopy | undefined): void {
@@ -305,7 +318,7 @@ export const useHostsStore = defineStore('kimi.hosts', () => {
     return pending;
   }
 
-  return { byId, hosts, loaded, connecting, accounts, loginHostId, focusHostId, addIfEmpty, requestFocus, takeAddIfEmpty, loadAccount, signOut, openLogin, closeLogin, startLogin, pollLogin, cancelLogin, loginRegion, finishLogin, needsLogin, supportsFeedback, applySnapshot, load, connect, save, remove, test, loadSshConfig, providerCopies, copyProviders, hostFor, displayState, displayName, hostLabel, searchTerms, workspacePathLabel, unavailable, blocked };
+  return { byId, hosts, loaded, connecting, accounts, loginHostId, focusHostId, addIfEmpty, requestFocus, takeAddIfEmpty, loadAccount, signOut, openLogin, closeLogin, startLogin, pollLogin, cancelLogin, loginRegion, finishLogin, needsLogin, supportsFeedback, applySnapshot, load, connect, save, remove, test, loadSshConfig, loadWslDistros, providerCopies, copyProviders, hostFor, displayState, displayName, hostLabel, searchTerms, workspacePathLabel, unavailable, blocked };
 });
 
 export function hostsStore() {

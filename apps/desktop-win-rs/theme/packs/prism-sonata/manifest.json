@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "prism-sonata",
+  "name": "Prism Sonata · 棱镜奏鸣曲",
+  "author": "Kimi Code WinRS",
+  "version": "1.8.0",
+  "description": "午夜星蓝与月光瓷白双乐章、三棱镜光谱折射、钢琴键与 Kimi 娘五态陪伴主题包",
+  "supportsVariants": ["nocturne", "moonlight"],
+  "defaults": {
+    "variant": "auto",
+    "backdrop": "mica",
+    "ambientIntensity": "subtle",
+    "companionMode": "full",
+    "prismRefraction": true,
+    "pianoRhythm": true,
+    "sonataAudio": false,
+    "glassOpacity": 0.86
+  },
+  "dwmBorder": {
+    "dark": [92, 114, 186],
+    "light": [148, 168, 224]
+  },
+  "styles": {
+    "common": "styles/prism-sonata.css"
+  },
+  "tokens": {
+    "dark": {},
+    "light": {}
+  },
+  "assets": {
+    "avatar": "assets/kimi-girl-avatar.png",
+    "welcome": "assets/kimi-girl-welcome.png",
+    "emblem": "assets/prism-crest-emblem.png",
+    "badge": "assets/prism-k-badge.png",
+    "companionIdle": "assets/kimi-girl-chibi-peek.png",
+    "companionThinking": "assets/kimi-girl-state-thinking.png",
+    "companionStreaming": "assets/kimi-girl-state-streaming.png",
+    "companionApproval": "assets/kimi-girl-state-approval.png",
+    "companionError": "assets/kimi-girl-state-error.png",
+    "companionComplete": "assets/kimi-girl-state-complete.png"
+  }
+}

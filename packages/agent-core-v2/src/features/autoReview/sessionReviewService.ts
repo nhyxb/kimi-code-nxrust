@@ -48,7 +48,11 @@ import {
   IAutoReviewCloudConfigService,
   type AutoReviewCloudConfig,
 } from './cloudConfig';
-import { AUTO_REVIEW_SECTION, type AutoReviewConfig } from './configSection';
+import {
+  AUTO_REVIEW_INHERIT_MODEL,
+  AUTO_REVIEW_SECTION,
+  type AutoReviewConfig,
+} from './configSection';
 import { AUTO_REVIEW_FLAG_ID } from './flag';
 import {
   ISessionAutoReviewService,
@@ -138,9 +142,16 @@ export class SessionAutoReviewService extends Service implements ISessionAutoRev
     @IManagedPolicyService private readonly managedPolicy?: IManagedPolicyService,
   ) {
     super();
-    if (this.flags.enabled(AUTO_REVIEW_FLAG_ID)) {
+    if (this.isEnabled()) {
       this.assertConfigValid();
     }
+  }
+
+  isEnabled(): boolean {
+    if (isApproveForMeEnvEnabled()) return true;
+    const config = this.configService.get<AutoReviewConfig | undefined>(AUTO_REVIEW_SECTION);
+    if (config?.enabled !== undefined) return config.enabled;
+    return this.flags.enabled(AUTO_REVIEW_FLAG_ID);
   }
 
   async projectInstructions(): Promise<ProjectInstructions> {
@@ -155,13 +166,28 @@ export class SessionAutoReviewService extends Service implements ISessionAutoRev
 
   async resolveBinding(mainModelAlias: string, signal: AbortSignal): Promise<ReviewBinding> {
     const config = this.configService.get<AutoReviewConfig | undefined>(AUTO_REVIEW_SECTION);
+    const explicitModel = config?.model !== undefined && config.model !== AUTO_REVIEW_INHERIT_MODEL
+      ? config.model
+      : undefined;
+    const inheritCurrent =
+      config?.inheritCurrentModel === true ||
+      config?.model === AUTO_REVIEW_INHERIT_MODEL ||
+      ((config?.enabled === true || isApproveForMeEnvEnabled()) && explicitModel === undefined);
+    const telemetryDisabled = this.configService.get('telemetry') === false;
+
+    if (inheritCurrent) {
+      const selection = { modelAlias: mainModelAlias, effort: config?.effort };
+      this.assertReviewModelValid(selection.modelAlias);
+      return { ...selection, timeoutMs: config?.timeoutMs ?? DEFAULT_AUTO_REVIEW_TIMEOUT_MS };
+    }
+
     const mainModel = this.tryGetModel(mainModelAlias);
-    const needsCloud = config?.model === undefined || config.timeoutMs === undefined;
+    const needsCloud = !telemetryDisabled && (explicitModel === undefined || config?.timeoutMs === undefined);
     const cloud = needsCloud && this.hasManagedKimiModel(mainModel)
       ? await this.cloudConfig.load(signal)
       : undefined;
-    const selection = config?.model !== undefined
-      ? { modelAlias: config.model, effort: config.effort }
+    const selection = explicitModel !== undefined
+      ? { modelAlias: explicitModel, effort: config?.effort }
       : (cloud === undefined
           ? undefined
           : this.cloudModelBinding(cloud, mainModelAlias, mainModel, config?.effort))
@@ -172,7 +198,9 @@ export class SessionAutoReviewService extends Service implements ISessionAutoRev
 
   assertConfigValid(): void {
     const configured = this.configService.get<AutoReviewConfig | undefined>(AUTO_REVIEW_SECTION)?.model;
-    if (configured !== undefined) this.assertReviewModelValid(configured);
+    if (configured !== undefined && configured !== AUTO_REVIEW_INHERIT_MODEL) {
+      this.assertReviewModelValid(configured);
+    }
   }
 
   private hasManagedKimiModel(mainModel: Model | undefined): boolean {
@@ -247,7 +275,7 @@ export class SessionAutoReviewService extends Service implements ISessionAutoRev
 
   private assertReviewModelValid(modelAlias: string): void {
     const config = this.configService.get<AutoReviewConfig | undefined>(AUTO_REVIEW_SECTION);
-    const configured = config?.model;
+    const configured = config?.model === AUTO_REVIEW_INHERIT_MODEL ? undefined : config?.model;
     const pinned = this.managedPolicy?.managedConfig?.[DEFAULT_MODEL_SECTION];
     if (typeof pinned === 'string' && pinned.length > 0 && modelAlias !== pinned) {
       throw managedModelBlocked(modelAlias, `model is pinned to "${pinned}"`);
@@ -512,6 +540,13 @@ function deadlineFailure(deadline: DeadlineAbortSignal): AutoReviewOutcome {
 
 function unavailable(failureReason: AutoReviewFailureReason, reason: string): AutoReviewOutcome {
   return { decision: 'failed', kind: 'unavailable', failureReason, reason };
+}
+
+const APPROVE_FOR_ME_ENV_VALUES = new Set(['1', 'true', 't', 'yes', 'y']);
+
+function isApproveForMeEnvEnabled(): boolean {
+  const raw = process.env['KIMI_CODE_APPROVE_FOR_ME'];
+  return raw !== undefined && APPROVE_FOR_ME_ENV_VALUES.has(raw.trim().toLowerCase());
 }
 
 function managedModelBlocked(modelAlias: string, violation: string): Error2 {

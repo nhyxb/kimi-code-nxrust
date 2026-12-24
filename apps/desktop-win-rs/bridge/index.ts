@@ -14,10 +14,23 @@ export type {
   PrismThemePatch,
   PrismVariant,
   RuntimeConfigSnapshot,
+  ThemePackBundle,
+  ThemePackDwmBorder,
+  ThemePackExportResult,
+  ThemePackImportResult,
+  ThemePackSummary,
+  ThemePackTokens,
   WindowControlAction,
   WindowsBackdrop,
+  WslDistroInfo,
+  WslDistrosSnapshot,
 } from './prismBridge';
-export { DEFAULT_PRISM_THEME_CONFIG } from './prismBridge';
+export {
+  BUILTIN_THEME_PACK_ID,
+  DEFAULT_BUILTIN_PACK_BUNDLE,
+  DEFAULT_BUILTIN_PACK_SUMMARY,
+  DEFAULT_PRISM_THEME_CONFIG,
+} from './prismBridge';
 export { setTauriRuntimeForTest, type TauriRuntime } from './tauriRuntime';
 
 export function createKimiDesktopBridge(): KimiDesktopApi {

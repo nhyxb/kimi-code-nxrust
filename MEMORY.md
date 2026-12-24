@@ -1,0 +1,61 @@
+# Project Memory (`kimi-code-nxrust`)
+
+## Current Baseline (v1.8.0)
+
+- Synced with upstream `MoonshotAI/kimi-code` `main` (`kimi-code-desktop@1.8.0`, `@moonshot-ai/agent-core-v2@0.10.0`, `@moonshot-ai/kap-server@0.7.0`, `@moonshot-ai/kimi-code@2.11.0`).
+- `apps/desktop-win-rs` aligned to `1.8.0` with 169/169 upstream `window.kimiDesktop` IPC bridge members verified.
+
+## Architecture & Key Decisions
+
+1. **Codex-style 「帮我审批」 (Approve for me, inherits current model by default)**:
+   - Core (`packages/agent-core-v2/src/features/autoReview/`): extended `AutoReviewConfigSchema` with `enabled?: boolean`, `inheritCurrentModel?: boolean`, and sentinel `model = 'inherit'`. `SessionAutoReviewService.isEnabled()` honors `KIMI_CODE_APPROVE_FOR_ME`, `config.autoReview.enabled`, then `auto_review` flag; `resolveBinding()` skips cloud model overrides when inheriting current model or when `telemetry === false`.
+   - Server (`packages/kap-server/src/protocol/rest-config.ts`, `routes/config.ts`): supports `auto_review` config patches including `null` key deletion.
+   - Desktop UI: 4th permission mode option in `Composer.vue` (`approve-for-me` → `yolo` + `autoReview.enabled` + inherit current model), plus dedicated 「帮我审批」 section in `SettingsDialog.vue` (Agent & Sessions tab) with model selector defaulting to `继承当前模型（默认）`.
+   - CLI: `--approve-for-me` flag registered in `apps/kimi-code/src/cli/` and `tests/e2e/feature-map/features/cli.json` (`C47`).
+
+2. **Connect WSL (ZCode-inspired)**:
+   - Backend (`packages/kap-server/src/services/hosts/wslDistros.ts`, `sshKapBridge.ts`, `routes/hosts.ts`): detects local WSL distros via `wsl.exe --list --verbose` (UTF-16LE decoding), exposes `GET /api/v1/hosts::wsl-distros`, and supports `wsl://<distro>` / `wsl://<user>@<distro>` transport with automatic `kimi` binary discovery across `~/.kimi-code/bin`, PATH, nvm/fnm/volta/npm paths.
+   - Rust ConPTY (`apps/desktop-win-rs/src-tauri/src/terminal.rs`): recognizes `wsl://` targets and spawns `wsl.exe -d <distro> [--cd <cwd>]` natively; also exposes `list_wsl_distros` Tauri command.
+   - Desktop UI (`HostsPanel.vue`): 「SSH / WSL」 tab with dedicated 「连接 WSL」 picker, badges, and one-click connect.
+
+3. **Disable Upstream Telemetry (Immediate Runtime Effect)**:
+   - `packages/kap-server/src/services/telemetry.ts`: subscribes to `IConfigService.onDidSectionChange('telemetry')` to hot-dispose/re-attach `CloudAppender`; supports soft initial disable via `KIMI_WINRS_INITIAL_DISABLE_TELEMETRY=1` so runtime re-enabling still works.
+   - `apps/desktop/src/main/diagnostics/telemetry.ts`: hot-disposes Electron main appender & system metrics on `telemetry = false`.
+   - `apps/desktop/src/renderer/lib/track.ts` + `stores/config.ts` + `SettingsDialog.vue`: in-memory `setTelemetryDisabled()` short-circuits renderer `track()` immediately; synced with Rust `PersistedUiState.disable_upstream_telemetry` (`track_event` drop + initial sidecar env).
+
+4. **Hot-Reloadable, Import/Exportable Theme Packs (`THEME_PACKS.md`)**:
+   - Built-in Prism Sonata declared as `apps/desktop-win-rs/theme/packs/prism-sonata/manifest.json` (`schemaVersion: 1`) with CSS and 10 assets embedded for lossless `.kimi-theme.zip` export.
+   - `apps/desktop-win-rs/src-tauri/src/theme_packs.rs`: manages `%LOCALAPPDATA%\KimiCodeWinRs\themes\`, safe streaming zip extraction (zip-bomb & zip-slip safe), remote `@import`/`url()` CSS sanitization, Windows reserved pack ID rejection, ancestor-dir loop guard, and 900ms background hot-reload watcher emitting `prism:theme-packs-changed` & `prism:theme-pack-reloaded`.
+   - Frontend: `theme/themePackRuntime.ts` + `theme/atelierPanel.ts` pack switcher/import/export/open-dir/reload/delete UI.
+
+5. **Real Embedded WebView2 Child-View Browser**:
+   - `apps/desktop-win-rs/src-tauri/src/browser_webview.rs` + `Cargo.toml` (`tauri` `unstable` feature, `webview2-com = "0.39"`, `windows-core = "0.62"`).
+   - Uses `Window::add_child(WebviewBuilder)` with isolated `data_directory` (`%LOCALAPPDATA%\KimiCodeWinRs\browser-profile`) so `clear_all_browsing_data` never wipes main-app `localStorage`.
+   - Wires real navigation, `ICoreWebView2` back/forward/reload/history flags, `ICoreWebView2_8::SetIsMuted`, `ICoreWebView2Settings2::SetUserAgent`, CDP `Emulation.setFocusEmulationEnabled` & `Emulation.setDeviceMetricsOverride`, bounds/visibility/occlusion/global-occlusion (Atelier overlay protection), and `close_all` on exit.
+
+6. **Kimi-Girl Companion 5 Backend States (gpt-6-luna Artwork)**:
+   - 5 new 256×256 PNG assets generated with `codex exec -m gpt-6-luna` from `kimi-girl-chibi-peek.png` reference: `kimi-girl-state-{thinking,streaming,approval,error,complete}.png` (masters archived in `apps/desktop-win-rs/assets-gen/`).
+   - `apps/desktop/src/renderer/core/api/daemon/ws.ts` mirrors decoded `/api/v1/ws` frames via `kimi:backend-ws-frame` & `kimi:backend-session-active`.
+   - `apps/desktop-win-rs/theme/backendStateTracker.ts` + `companionStage.ts`: pure state machine distinguishing `awaiting-approval` > `command-error` > `streaming` > `thinking` > `task-complete` (8s hold) > `idle`, with theme-pack asset overrides, state badges, animations, and click-to-scroll-approval / click-to-calm-error.
+
+## Verified Build & Test Commands
+
+- Full WinRS verification: `node apps/desktop-win-rs/winrs.mjs check:all`
+- WinRS sidecar + renderer build: `node apps/desktop-win-rs/winrs.mjs build`
+- WinRS release exe (~22 MiB): `node apps/desktop-win-rs/winrs.mjs build:rust:release`
+- Core & app typechecks:
+  - `pnpm --filter @moonshot-ai/agent-core-v2 run typecheck`
+  - `pnpm --filter @moonshot-ai/kap-server run typecheck`
+  - `pnpm --filter @moonshot-ai/kimi-code run typecheck`
+  - `pnpm --filter kimi-code-app run typecheck`
+- Key non-Electron vitest suites:
+  - `pnpm exec vitest run packages/agent-core-v2/test/features/autoReview/autoReview.test.ts packages/kap-server/test/wslHosts.test.ts packages/kap-server/test/telemetry.test.ts packages/kap-server/test/config.test.ts packages/kap-server/test/hosts.test.ts apps/desktop/tests/renderer/core/mappers.test.ts apps/desktop/tests/renderer/core/hostRouting.test.ts apps/desktop/tests/renderer/core/ws-lifecycle.test.ts apps/kimi-code/test/cli/feature-map.test.ts apps/kimi-code/test/cli/options.test.ts`
+
+## Known Pitfalls & Lessons Learned
+
+- **`webview2-com 0.39` requires `windows-core = "0.62"`** (not `windows 0.58`'s `windows::core`) for `BOOL`, `HSTRING`, and `Interface::cast`.
+- **WSL `wsl.exe --list --verbose` outputs UTF-16LE** on Windows; always decode BOM/NUL-spaced bytes before parsing.
+- **WSL `wsl.exe --exec` vs `--`**: always use `wsl.exe -d <distro> --exec bash -lc <script>` (never `-- bash -lc`), because `--` passes arguments through an extra outer WSL shell pass that prematurely expands `$HOME` / `$cand` to empty strings.
+- **CLI option registration**: any new CLI option in `apps/kimi-code/src/cli/commands.ts` must also be registered in `tests/e2e/feature-map/features/cli.json` or `test/cli/feature-map.test.ts` fails.
+- **Upstream 1.8 flattened `packages/app-*`**: renderer icons now live at `apps/desktop/src/renderer/ui/icons/kimi` (not `@moonshot-ai/app-ui`).
+- **Electron vitest globalSetup**: running root `kimi-code-app` vitest tries to download Electron binary; use `--project desktop-core` / `desktop-client` / `desktop-features` for headless unit tests.

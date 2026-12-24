@@ -1,5 +1,6 @@
 import type { PrismDesktopExtension, PrismThemeConfig } from '../bridge/prismBridge';
 import type { SonataAudioEngine } from './sonataAudio';
+import type { ThemePackAssetOverrides } from './themePackRuntime';
 import avatarUrl from './assets/kimi-girl-avatar.png';
 import badgeUrl from './assets/prism-k-badge.png';
 
@@ -43,6 +44,8 @@ export class TitlebarChromeController {
   private readonly prism: PrismDesktopExtension;
   private readonly audio: SonataAudioEngine;
   private readonly onToggleAtelier: () => void;
+  private assetOverrides: ThemePackAssetOverrides = {};
+  private lastConfig: PrismThemeConfig | null = null;
 
   constructor(
     prism: PrismDesktopExtension,
@@ -118,13 +121,26 @@ export class TitlebarChromeController {
   }
 
   applyConfig(config: PrismThemeConfig): void {
+    this.lastConfig = config;
     if (this.rhythmBar !== null) {
       this.rhythmBar.hidden = !config.pianoRhythm || config.variant === 'classic';
     }
-    if (this.triggerIcon !== null) {
-      this.triggerIcon.src =
-        config.variant === 'classic' || config.companionMode === 'off' ? badgeUrl : avatarUrl;
-    }
+    this.updateTriggerIcon();
+  }
+
+  applyAssets(overrides: ThemePackAssetOverrides): void {
+    this.assetOverrides = overrides;
+    this.updateTriggerIcon();
+  }
+
+  private updateTriggerIcon(): void {
+    if (this.triggerIcon === null) return;
+    const useBadge =
+      this.lastConfig !== null &&
+      (this.lastConfig.variant === 'classic' || this.lastConfig.companionMode === 'off');
+    this.triggerIcon.src = useBadge
+      ? this.assetOverrides.badge ?? badgeUrl
+      : this.assetOverrides.avatar ?? avatarUrl;
   }
 
   lightRhythmKey(): void {

@@ -38,6 +38,8 @@ pub struct PersistedUiState {
     pub remote_control_previous_enabled: bool,
     pub runtime_env_enabled: bool,
     pub runtime_env_overrides: HashMap<String, String>,
+    #[serde(default)]
+    pub disable_upstream_telemetry: bool,
     pub window_bounds: Option<WindowBounds>,
 }
 
@@ -54,6 +56,7 @@ impl Default for PersistedUiState {
             remote_control_previous_enabled: false,
             runtime_env_enabled: false,
             runtime_env_overrides: HashMap::new(),
+            disable_upstream_telemetry: false,
             window_bounds: None,
         }
     }
@@ -127,6 +130,7 @@ pub struct AppPaths {
     pub ui_state_file: PathBuf,
     pub theme_config_file: PathBuf,
     pub browser_state_file: PathBuf,
+    pub themes_dir: PathBuf,
     pub logs_dir: PathBuf,
 }
 
@@ -141,10 +145,13 @@ impl AppPaths {
         let _ = fs::create_dir_all(&data_dir);
         let logs_dir = data_dir.join("logs");
         let _ = fs::create_dir_all(&logs_dir);
+        let themes_dir = data_dir.join("themes");
+        let _ = fs::create_dir_all(&themes_dir);
         Self {
             ui_state_file: data_dir.join("ui-state.json"),
             theme_config_file: data_dir.join("prism-theme.json"),
             browser_state_file: data_dir.join("browser-state.json"),
+            themes_dir,
             logs_dir,
             data_dir,
         }

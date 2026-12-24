@@ -91,7 +91,7 @@ import { useUiPlugins } from '../../client/plugins';
 import { useComposerDraft } from '../../client/composables';
 import { useAttachmentUpload, usePasteImageAutoMention } from '../../client/composables';
 import { useKimiWebClient } from '../../client/client';
-import { effortSwitchStore, hostsStore, sessionsStore, modelsStore } from '../../client/stores';
+import { configStore, effortSwitchStore, hostsStore, sessionsStore, modelsStore } from '../../client/stores';
 import {
   createComposerEditor,
   discardStashedEditorState,
@@ -3000,11 +3000,27 @@ function clearWorkMode(): void {
   else if (workMode.value === 'plan') client.togglePlanMode();
 }
 
-const PERM_MODES: { mode: PermissionMode; icon: IconName; color: string; labelKey: string; descKey: string }[] = [
+type PermissionMenuOptionId = PermissionMode | 'approve-for-me';
+
+const PERM_MODES: { mode: PermissionMenuOptionId; icon: IconName; color: string; labelKey: string; descKey: string }[] = [
   { mode: 'manual', icon: 'hand', color: 'var(--color-text)', labelKey: 'status.permissionManual', descKey: 'status.permissionManualDesc' },
   { mode: 'yolo', icon: 'shield-question', color: 'var(--color-warning)', labelKey: 'status.permissionYolo', descKey: 'status.permissionYoloDesc' },
+  { mode: 'approve-for-me', icon: 'sparkles', color: 'var(--color-accent)', labelKey: 'status.permissionApproveForMe', descKey: 'status.permissionApproveForMeDesc' },
   { mode: 'auto', icon: 'full-access', color: 'var(--color-danger)', labelKey: 'status.permissionAuto', descKey: 'status.permissionAutoDesc' },
 ];
+
+const approveForMeEnabled = computed(() => {
+  const cfg = configStore().config?.autoReview;
+  if (cfg?.enabled !== undefined) return cfg.enabled;
+  return configStore().experimentalFlags['auto_review'] === true;
+});
+
+const activePermissionOption = computed<PermissionMenuOptionId | undefined>(() => {
+  const perm = status.value?.permission;
+  if (perm === undefined) return undefined;
+  if (perm === 'yolo' && approveForMeEnabled.value) return 'approve-for-me';
+  return perm;
+});
 
 const menuMeasureRef = ref<HTMLElement | null>(null);
 const permissionDescriptionWidth = ref('');
@@ -3114,12 +3130,30 @@ onUnmounted(() => {
   }
 });
 
-function choosePermission(mode: PermissionMode): void {
-  client.setPermission(mode);
+function choosePermission(mode: PermissionMenuOptionId): void {
+  const cfgStore = configStore();
+  const currentAutoReview = cfgStore.config?.autoReview;
+  if (mode === 'approve-for-me') {
+    client.setPermission('yolo');
+    const hasCustomModel =
+      typeof currentAutoReview?.model === 'string' &&
+      currentAutoReview.model.trim().length > 0 &&
+      currentAutoReview.model !== 'inherit';
+    void cfgStore.syncApproveForMe(
+      hasCustomModel
+        ? { enabled: true }
+        : { enabled: true, inheritCurrentModel: true, model: null },
+    );
+  } else {
+    client.setPermission(mode);
+    if (mode !== 'auto' && approveForMeEnabled.value) {
+      void cfgStore.syncApproveForMe({ enabled: false });
+    }
+  }
   closePermDropdown();
 }
 
-const permInfo = computed(() => PERM_MODES.find((p) => p.mode === status.value?.permission));
+const permInfo = computed(() => PERM_MODES.find((p) => p.mode === activePermissionOption.value));
 const permLabel = computed(() => (permInfo.value ? t(permInfo.value.labelKey) : ''));
 const permIcon = computed<IconName>(() => permInfo.value?.icon ?? 'hand');
 
@@ -3655,13 +3689,13 @@ const nativeMenuHost = useComposerNativeMenuHost();
 const nativeMenuId = `composer-${++composerMenuSequence}`;
 const nativePermissionItems = computed<NativeMenuItem[]>(() => PERM_MODES.map(option => ({
   kind: 'item', id: option.mode, label: t(option.labelKey), description: t(option.descKey), icon: option.icon,
-  selected: option.mode === status.value?.permission,
-  ...(option.mode === 'manual' ? {} : { tone: option.mode === 'auto' ? 'danger' as const : 'warning' as const }),
+  selected: option.mode === activePermissionOption.value,
+  ...(option.mode === 'manual' || option.mode === 'approve-for-me' ? {} : { tone: option.mode === 'auto' ? 'danger' as const : 'warning' as const }),
 })));
 const nativePermissionMenu = nativeMenuHost?.register({
   id: `${nativeMenuId}-permission`, width: 220, autoWidth: true, placement: 'top-start',
   items: () => nativePermissionItems.value,
-  onSelect: id => { if (PERM_MODES.some(option => option.mode === id)) choosePermission(id as PermissionMode); },
+  onSelect: id => { if (PERM_MODES.some(option => option.mode === id)) choosePermission(id as PermissionMenuOptionId); },
 });
 const nativeModelMenu = nativeMenuHost?.register({
   id: `${nativeMenuId}-models`, width: 240, maxHeight: 480, placement: 'top-end',
@@ -3888,10 +3922,10 @@ watch(() => client.activeSessionId.value, () => { closeDropdown(); closePermDrop
                 v-for="opt in PERM_MODES"
                 :key="opt.mode"
                 class="pd-row"
-                :class="{ 'is-current': opt.mode === status.permission }"
-                :active="opt.mode === status.permission"
+                :class="{ 'is-current': opt.mode === activePermissionOption }"
+                :active="opt.mode === activePermissionOption"
                 role="menuitemradio"
-                :aria-checked="opt.mode === status.permission"
+                :aria-checked="opt.mode === activePermissionOption"
                 @click="choosePermission(opt.mode)"
               >
                 <span class="pd-icon"><Icon :name="opt.icon" size="md" :style="{ color: opt.color }" /></span>
@@ -3899,7 +3933,7 @@ watch(() => client.activeSessionId.value, () => { closeDropdown(); closePermDrop
                   <span class="pd-name" :style="{ color: opt.color }">{{ t(opt.labelKey) }}</span>
                   <span class="pd-desc">{{ t(opt.descKey) }}</span>
                 </span>
-                <span class="pd-check"><Icon v-if="opt.mode === status.permission" name="check" size="sm" style="color: var(--color-accent)" /></span>
+                <span class="pd-check"><Icon v-if="opt.mode === activePermissionOption" name="check" size="sm" style="color: var(--color-accent)" /></span>
               </MenuItem>
             </Menu>
           </Transition>

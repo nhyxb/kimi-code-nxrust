@@ -1,4 +1,5 @@
 use crate::browser_compat::BrowserCompatManager;
+use crate::browser_webview::{BrowserBoundsInput, BrowserWebviewHost};
 use crate::deep_link::is_safe_external_url;
 use crate::diagnostics::FeedbackDiagnosticsArchive;
 use crate::server::ServerSupervisor;
@@ -9,7 +10,8 @@ use crate::state::{
 use crate::terminal::{
     NativeTerminalCreateOptions, NativeTerminalInfo, TerminalActivity, TerminalManager,
 };
-use crate::theme_config::{PrismThemeConfig, PrismThemePatch};
+use crate::theme_config::{PrismThemeConfig, PrismThemePatch, BUILTIN_THEME_PACK_ID};
+use crate::theme_packs::{ThemePackBundle, ThemePackManager, ThemePackSummary};
 use crate::win32::dwm::apply_window_appearance;
 use crate::win32::open_in::{list_open_in_apps, open_path_in_app, OpenInApp, OpenInResult};
 use crate::win32::power::{PowerController, PreventSleepState, SleepPreventionMode};
@@ -32,9 +34,15 @@ pub struct RuntimeServices {
     pub terminal: Arc<TerminalManager>,
     pub power: Arc<PowerController>,
     pub browser: Arc<BrowserCompatManager>,
+    pub browser_views: Arc<BrowserWebviewHost>,
+    pub theme_packs: Arc<ThemePackManager>,
 }
 
-fn apply_dwm_from_state(app: &AppHandle, core: &CoreState) {
+pub(crate) fn apply_dwm_from_state(
+    app: &AppHandle,
+    core: &CoreState,
+    theme_packs: &ThemePackManager,
+) {
     let Some(win) = app.get_webview_window("main") else {
         return;
     };
@@ -52,18 +60,20 @@ fn apply_dwm_from_state(app: &AppHandle, core: &CoreState) {
                 .unwrap_or(true),
         },
     };
+    let border_rgb = if matches!(theme.variant, crate::theme_config::PrismVariant::Classic) {
+        theme.dwm_border_rgb(is_dark)
+    } else {
+        theme_packs
+            .dwm_border_for_pack(&theme.active_pack_id, is_dark)
+            .unwrap_or_else(|| theme.dwm_border_rgb(is_dark))
+    };
     #[cfg(windows)]
     if let Ok(hwnd) = win.hwnd() {
-        apply_window_appearance(
-            hwnd.0 as isize,
-            is_dark,
-            theme.backdrop,
-            theme.dwm_border_rgb(is_dark),
-        );
+        apply_window_appearance(hwnd.0 as isize, is_dark, theme.backdrop, border_rgb);
     }
     #[cfg(not(windows))]
     {
-        apply_window_appearance(0, is_dark, theme.backdrop, theme.dwm_border_rgb(is_dark));
+        apply_window_appearance(0, is_dark, theme.backdrop, border_rgb);
     }
 }
 
@@ -83,10 +93,150 @@ pub fn update_prism_theme(
     svc: State<'_, RuntimeServices>,
     patch: PrismThemePatch,
 ) -> PrismThemeConfig {
+    let pack_changed = patch.active_pack_id.is_some();
     let updated = svc.core.patch_theme(patch);
-    apply_dwm_from_state(&app, &svc.core);
+    apply_dwm_from_state(&app, &svc.core, &svc.theme_packs);
     let _ = app.emit("prism:theme-updated", &updated);
+    if pack_changed {
+        let bundle = svc.theme_packs.load_bundle(&updated.active_pack_id);
+        let _ = app.emit("prism:theme-pack-reloaded", &bundle);
+    }
     updated
+}
+
+#[tauri::command]
+pub fn list_theme_packs(svc: State<'_, RuntimeServices>) -> Vec<ThemePackSummary> {
+    svc.theme_packs.list_packs()
+}
+
+#[tauri::command]
+pub fn load_theme_pack_bundle(
+    svc: State<'_, RuntimeServices>,
+    pack_id: Option<String>,
+) -> ThemePackBundle {
+    let id = pack_id.unwrap_or_else(|| svc.core.get_theme().active_pack_id);
+    svc.theme_packs.load_bundle(&id)
+}
+
+#[tauri::command]
+pub async fn import_theme_pack(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    source_path: Option<String>,
+) -> Result<Value, String> {
+    let resolved_path = if let Some(path) = source_path.filter(|p| !p.trim().is_empty()) {
+        Some(path)
+    } else {
+        let (tx, rx) = tokio::sync::oneshot::channel::<Option<String>>();
+        app.dialog()
+            .file()
+            .set_title("导入主题包 (.kimi-theme.zip / .zip / .json)")
+            .add_filter("Kimi Theme Pack", &["zip", "json"])
+            .pick_file(move |file| {
+                let out = file
+                    .and_then(|p| p.into_path().ok())
+                    .map(|pb| pb.to_string_lossy().into_owned());
+                let _ = tx.send(out);
+            });
+        rx.await.ok().flatten()
+    };
+
+    let Some(path) = resolved_path else {
+        return Ok(json!({ "canceled": true }));
+    };
+
+    let summary = svc.theme_packs.import_from_path(std::path::Path::new(&path))?;
+    let updated = svc.core.patch_theme(PrismThemePatch {
+        active_pack_id: Some(summary.id.clone()),
+        ..Default::default()
+    });
+    let bundle = svc.theme_packs.load_bundle(&summary.id);
+    apply_dwm_from_state(&app, &svc.core, &svc.theme_packs);
+    let _ = app.emit("prism:theme-updated", &updated);
+    let _ = app.emit("prism:theme-packs-changed", svc.theme_packs.list_packs());
+    let _ = app.emit("prism:theme-pack-reloaded", &bundle);
+    Ok(json!({
+        "canceled": false,
+        "pack": summary,
+        "bundle": bundle,
+        "config": updated
+    }))
+}
+
+#[tauri::command]
+pub async fn export_theme_pack(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    pack_id: Option<String>,
+    target_path: Option<String>,
+) -> Result<Value, String> {
+    let id = pack_id
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| svc.core.get_theme().active_pack_id);
+    let resolved_dest = if let Some(dest) = target_path.filter(|p| !p.trim().is_empty()) {
+        Some(dest)
+    } else {
+        let (tx, rx) = tokio::sync::oneshot::channel::<Option<String>>();
+        app.dialog()
+            .file()
+            .set_title("导出主题包 (.kimi-theme.zip)")
+            .set_file_name(format!("{id}.kimi-theme.zip"))
+            .add_filter("Kimi Theme Pack", &["zip"])
+            .save_file(move |file| {
+                let out = file
+                    .and_then(|p| p.into_path().ok())
+                    .map(|pb| pb.to_string_lossy().into_owned());
+                let _ = tx.send(out);
+            });
+        rx.await.ok().flatten()
+    };
+
+    let Some(dest) = resolved_dest else {
+        return Ok(json!({ "canceled": true }));
+    };
+
+    let saved = svc
+        .theme_packs
+        .export_to_zip(&id, std::path::Path::new(&dest))?;
+    Ok(json!({ "canceled": false, "path": saved, "packId": id }))
+}
+
+#[tauri::command]
+pub fn delete_theme_pack(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    pack_id: String,
+) -> Result<bool, String> {
+    let normalized_id = crate::theme_config::sanitize_pack_id(&pack_id)
+        .ok_or_else(|| format!("invalid theme pack id: {pack_id}"))?;
+    let deleted = svc.theme_packs.delete_pack(&normalized_id)?;
+    if deleted {
+        let current = svc.core.get_theme();
+        let packs = svc.theme_packs.list_packs();
+        let _ = app.emit("prism:theme-packs-changed", &packs);
+        if current.active_pack_id == normalized_id {
+            let next_id = if packs.iter().any(|p| p.id == normalized_id) {
+                normalized_id
+            } else {
+                BUILTIN_THEME_PACK_ID.to_string()
+            };
+            let updated = svc.core.patch_theme(PrismThemePatch {
+                active_pack_id: Some(next_id.clone()),
+                ..Default::default()
+            });
+            let bundle = svc.theme_packs.load_bundle(&next_id);
+            apply_dwm_from_state(&app, &svc.core, &svc.theme_packs);
+            let _ = app.emit("prism:theme-updated", &updated);
+            let _ = app.emit("prism:theme-pack-reloaded", &bundle);
+        }
+    }
+    Ok(deleted)
+}
+
+#[tauri::command]
+pub fn open_theme_packs_dir(svc: State<'_, RuntimeServices>) -> OpenInResult {
+    let dir = svc.theme_packs.themes_dir().to_string_lossy().into_owned();
+    open_path_in_app("explorer", &dir)
 }
 
 #[tauri::command]
@@ -116,7 +266,7 @@ pub fn window_control(app: AppHandle, action: String) -> Result<bool, String> {
 #[tauri::command]
 pub fn set_theme(app: AppHandle, svc: State<'_, RuntimeServices>, scheme: ColorScheme) {
     svc.core.update_ui(|u| u.theme = scheme);
-    apply_dwm_from_state(&app, &svc.core);
+    apply_dwm_from_state(&app, &svc.core, &svc.theme_packs);
 }
 
 #[tauri::command]
@@ -225,6 +375,7 @@ const ALLOWED_RUNTIME_ENV_KEYS: &[&str] = &[
     "KIMI_CODE_OAUTH_HOST",
     "KIMI_CODE_BASE_URL",
     "KIMI_CODE_REMOTE_CONTROL_RELAY_URL",
+    "KIMI_DISABLE_TELEMETRY",
 ];
 
 fn validate_runtime_environment_overrides(
@@ -386,7 +537,7 @@ pub fn set_vibrancy(app: AppHandle, svc: State<'_, RuntimeServices>, enabled: bo
         backdrop: Some(backdrop),
         ..Default::default()
     });
-    apply_dwm_from_state(&app, &svc.core);
+    apply_dwm_from_state(&app, &svc.core, &svc.theme_packs);
 }
 
 #[tauri::command]
@@ -733,9 +884,40 @@ pub fn report_startup_milestone(
 
 #[tauri::command]
 pub fn track_event(svc: State<'_, RuntimeServices>, event: String, properties: Option<Value>) {
+    let disabled = svc
+        .core
+        .ui
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .disable_upstream_telemetry;
+    if disabled {
+        return;
+    }
     svc.core
         .logger
         .append_line("telemetry", "info", &event, properties.as_ref());
+}
+
+#[tauri::command]
+pub fn get_disable_upstream_telemetry(svc: State<'_, RuntimeServices>) -> bool {
+    svc.core
+        .ui
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .disable_upstream_telemetry
+}
+
+#[tauri::command]
+pub fn set_disable_upstream_telemetry(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    disabled: bool,
+) -> bool {
+    svc.core.update_ui(|u| {
+        u.disable_upstream_telemetry = disabled;
+    });
+    let _ = app.emit("prism:telemetry-disabled-changed", disabled);
+    disabled
 }
 
 #[tauri::command]
@@ -777,6 +959,11 @@ pub fn inspect_native_terminals(
     ids: Vec<String>,
 ) -> Vec<TerminalActivity> {
     svc.terminal.inspect(&ids)
+}
+
+#[tauri::command]
+pub fn list_wsl_distros() -> crate::terminal::WslDistrosSnapshot {
+    crate::terminal::list_wsl_distros()
 }
 
 #[tauri::command]
@@ -879,30 +1066,201 @@ pub fn browser_save_sessions(svc: State<'_, RuntimeServices>, sessions: Vec<Valu
 
 #[tauri::command]
 pub fn browser_get_state(svc: State<'_, RuntimeServices>, browser_id: String) -> Value {
-    svc.browser.get_state(&browser_id)
+    svc.browser_views.get_state(&browser_id)
 }
 
 #[tauri::command]
 pub fn browser_navigate(
+    app: AppHandle,
     svc: State<'_, RuntimeServices>,
     browser_id: String,
     address: String,
+) -> Result<Value, String> {
+    svc.browser_views.navigate(&app, &browser_id, &address)
+}
+
+#[tauri::command]
+pub fn browser_back(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    browser_id: String,
 ) -> Value {
-    svc.browser.navigate(&browser_id, &address)
+    svc.browser_views.go_back(&app, &browser_id)
+}
+
+#[tauri::command]
+pub fn browser_forward(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    browser_id: String,
+) -> Value {
+    svc.browser_views.go_forward(&app, &browser_id)
+}
+
+#[tauri::command]
+pub fn browser_reload(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    browser_id: String,
+) -> Value {
+    svc.browser_views.reload(&app, &browser_id)
+}
+
+#[tauri::command]
+pub fn browser_zoom(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    browser_id: String,
+    action: String,
+) -> Value {
+    svc.browser_views.zoom(&app, &browser_id, &action)
+}
+
+#[tauri::command]
+pub fn browser_find(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    browser_id: String,
+    text: String,
+    forward: bool,
+    find_next: bool,
+) {
+    svc.browser_views
+        .find(&app, &browser_id, &text, forward, find_next);
+}
+
+#[tauri::command]
+pub fn browser_stop_find(app: AppHandle, svc: State<'_, RuntimeServices>, browser_id: String) {
+    svc.browser_views.stop_find(&app, &browser_id);
+}
+
+#[tauri::command]
+pub fn browser_print(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    browser_id: String,
+) -> bool {
+    svc.browser_views.print(&app, &browser_id)
+}
+
+#[tauri::command]
+pub fn browser_set_bounds(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    browser_id: String,
+    bounds: BrowserBoundsInput,
+) {
+    svc.browser_views.set_bounds(&app, &browser_id, bounds);
+}
+
+#[tauri::command]
+pub fn browser_set_visible(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    browser_id: String,
+    visible: bool,
+) {
+    svc.browser_views.set_visible(&app, &browser_id, visible);
+}
+
+#[tauri::command]
+pub fn browser_set_occluded(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    browser_id: String,
+    occluded: bool,
+    preserve_focus: Option<bool>,
+) {
+    svc.browser_views.set_occluded(
+        &app,
+        &browser_id,
+        occluded,
+        preserve_focus.unwrap_or(false),
+    );
+}
+
+#[tauri::command]
+pub fn browser_set_global_occluded(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    occluded: bool,
+) {
+    svc.browser_views.set_global_occluded(&app, occluded);
+}
+
+#[tauri::command]
+pub fn browser_focus_chrome(app: AppHandle, svc: State<'_, RuntimeServices>) {
+    svc.browser_views.focus_chrome(&app);
+}
+
+#[tauri::command]
+pub fn browser_set_focus_emulation(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    browser_id: String,
+    enabled: bool,
+) -> Value {
+    svc.browser_views
+        .set_focus_emulation(&app, &browser_id, enabled)
+}
+
+#[tauri::command]
+pub fn browser_toggle_device_mode(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    browser_id: String,
+) -> Value {
+    svc.browser_views.toggle_device_mode(&app, &browser_id)
+}
+
+#[tauri::command]
+pub fn browser_set_device_mode(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    browser_id: String,
+    request: Value,
+) -> Value {
+    svc.browser_views
+        .set_device_mode(&app, &browser_id, request)
+}
+
+#[tauri::command]
+pub fn browser_tab_command(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    browser_id: String,
+    action: String,
+) -> Value {
+    svc.browser_views.tab_command(&app, &browser_id, &action)
+}
+
+#[tauri::command]
+pub fn browser_clear_data(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    browser_id: String,
+) -> Value {
+    svc.browser_views.clear_data(&app, &browser_id)
+}
+
+#[tauri::command]
+pub fn browser_suspend(app: AppHandle, svc: State<'_, RuntimeServices>, browser_id: String) {
+    svc.browser_views.suspend(&app, &browser_id);
 }
 
 #[tauri::command]
 pub fn browser_clone(
+    app: AppHandle,
     svc: State<'_, RuntimeServices>,
     source_id: String,
     target_id: String,
 ) -> Value {
-    svc.browser.clone_state(&source_id, &target_id)
+    svc.browser_views.clone_view(&app, &source_id, &target_id)
 }
 
 #[tauri::command]
-pub fn browser_close(svc: State<'_, RuntimeServices>, browser_id: String) {
-    svc.browser.close(&browser_id);
+pub fn browser_close(app: AppHandle, svc: State<'_, RuntimeServices>, browser_id: String) {
+    svc.browser_views.close(&app, &browser_id);
 }
 
 #[tauri::command]
@@ -911,8 +1269,14 @@ pub fn browser_get_data(svc: State<'_, RuntimeServices>) -> Value {
 }
 
 #[tauri::command]
-pub fn browser_update_preferences(svc: State<'_, RuntimeServices>, patch: Value) -> Value {
-    svc.browser.update_preferences(patch)
+pub fn browser_update_preferences(
+    app: AppHandle,
+    svc: State<'_, RuntimeServices>,
+    patch: Value,
+) -> Value {
+    let snapshot = svc.browser.update_preferences(patch);
+    svc.browser_views.apply_preferences_to_all(&app);
+    snapshot
 }
 
 #[tauri::command]
@@ -1013,6 +1377,77 @@ pub fn browser_clear_downloads(svc: State<'_, RuntimeServices>) -> Value {
 #[tauri::command]
 pub fn browser_remove_download(svc: State<'_, RuntimeServices>, id: String) -> bool {
     svc.browser.remove_download(&id)
+}
+
+#[tauri::command]
+pub fn browser_toast_sync(app: AppHandle, payload: Value) {
+    let _ = app.emit("kimi:browser-toast-sync", payload);
+}
+
+#[tauri::command]
+pub fn open_plugin_debug_window(
+    app: AppHandle,
+    plugin_id: String,
+    plugin_name: Option<String>,
+) -> Value {
+    let label = format!(
+        "plugin-debug-{}",
+        plugin_id
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '-'
+            })
+            .collect::<String>()
+    );
+    if let Some(existing) = app.get_webview_window(&label) {
+        let _ = existing.show();
+        let _ = existing.set_focus();
+        return json!({ "opened": true, "reused": true });
+    }
+    let title = plugin_name
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .map(|name| format!("Plugin Debug — {name}"))
+        .unwrap_or_else(|| format!("Plugin Debug — {plugin_id}"));
+    let url = tauri::WebviewUrl::App("index.html".into());
+    match tauri::WebviewWindowBuilder::new(&app, &label, url)
+        .title(&title)
+        .inner_size(960.0, 680.0)
+        .build()
+    {
+        Ok(win) => {
+            #[cfg(debug_assertions)]
+            win.open_devtools();
+            let _ = win.show();
+            json!({ "opened": true, "reused": false })
+        }
+        Err(_) => json!({ "opened": false }),
+    }
+}
+
+#[tauri::command]
+pub fn toggle_plugin_debug_devtools(app: AppHandle) -> Value {
+    for (label, win) in app.webview_windows() {
+        if label.starts_with("plugin-debug-") {
+            if win.is_devtools_open() {
+                win.close_devtools();
+                return json!({ "opened": false });
+            }
+            win.open_devtools();
+            return json!({ "opened": true });
+        }
+    }
+    if let Some(main) = app.get_webview_window("main") {
+        if main.is_devtools_open() {
+            main.close_devtools();
+            return json!({ "opened": false });
+        }
+        main.open_devtools();
+        return json!({ "opened": true });
+    }
+    json!({ "opened": false })
 }
 
 #[cfg(test)]

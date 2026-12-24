@@ -185,6 +185,7 @@ function emptyDaemon(): KimiWebApi {
     connectHost: () => notScripted('connectHost'),
     testHost: () => notScripted('testHost'),
     listHostSshConfig: async () => ({ configPath: `${FAKE_HOME}/.ssh/config`, exists: false, hosts: [] }),
+    listHostWslDistros: async () => ({ available: false, distros: [] }),
     copyProvidersToHost: () => notScripted('copyProvidersToHost'),
     getFsHome: async () => ({ home: FAKE_HOME, recentRoots: [] }),
     mkdirFs: () => notScripted('mkdirFs'),

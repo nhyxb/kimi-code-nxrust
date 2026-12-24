@@ -74,6 +74,26 @@ export function registerConfigRoutes(app: ConfigRouteHost, core: Scope): void {
         }
         delete camelPatch['yolo'];
         for (const domain of Object.keys(camelPatch)) {
+          if (domain === 'autoReview') {
+            const incoming = camelPatch[domain];
+            if (incoming === null) {
+              await config.replace(domain, undefined);
+            } else if (typeof incoming === 'object' && !Array.isArray(incoming)) {
+              const existing = (config.inspect<Record<string, unknown>>(domain).userValue ?? {}) as Record<string, unknown>;
+              const merged: Record<string, unknown> = { ...existing };
+              for (const [k, v] of Object.entries(incoming as Record<string, unknown>)) {
+                if (v === null || v === undefined || v === '') {
+                  delete merged[k];
+                } else {
+                  merged[k] = v;
+                }
+              }
+              await config.replace(domain, merged);
+            } else {
+              await config.set(domain, incoming);
+            }
+            continue;
+          }
           if (domain !== 'secondaryModel') {
             await config.set(domain, camelPatch[domain]);
             continue;

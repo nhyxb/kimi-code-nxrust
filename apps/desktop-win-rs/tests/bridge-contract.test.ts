@@ -1136,7 +1136,7 @@ describe('releaseBridge', () => {
       args: [],
       command: 'get_pr_preview_state',
       payload: undefined,
-      shellReply: { available: true, hostVersion: '1.7.2', active: { pr: 7 }, lastRollback: null, update: null },
+      shellReply: { available: true, hostVersion: '1.8.0', active: { pr: 7 }, lastRollback: null, update: null },
     },
     {
       member: 'getRuntimeEnvironmentState',
@@ -1367,7 +1367,7 @@ describe('prismBridge', () => {
       serverOrigin: 'http://127.0.0.1:8045',
       serverToken: 'token-1',
       embeddedServer: true,
-      appVersion: '1.7.2',
+      appVersion: '1.8.0',
     };
     runtime.invoke.mockResolvedValueOnce(snapshot);
     await expect(bridge.getRuntimeConfig()).resolves.toEqual(snapshot);
@@ -1491,9 +1491,9 @@ describe('without a Tauri runtime', () => {
       bridge: 'release',
       member: 'getPrPreviewState',
       args: [],
-      fallback: { available: false, hostVersion: '1.7.2', active: null, lastRollback: null, update: null },
+      fallback: { available: false, hostVersion: '1.8.0', active: null, lastRollback: null, update: null },
     },
-    { bridge: 'release', member: 'checkPrPreviewUpdate', args: [], fallback: { available: false, hostVersion: '1.7.2', active: null, lastRollback: null, update: null } },
+    { bridge: 'release', member: 'checkPrPreviewUpdate', args: [], fallback: { available: false, hostVersion: '1.8.0', active: null, lastRollback: null, update: null } },
     { bridge: 'release', member: 'startPrPreview', args: ['12'], fallback: { status: 'unavailable' } },
     { bridge: 'release', member: 'cancelPrPreviewDownload', args: [], fallback: undefined },
     { bridge: 'release', member: 'exitPrPreview', args: [], fallback: { status: 'unavailable' } },
@@ -1623,7 +1623,7 @@ describe('without a Tauri runtime', () => {
     { bridge: 'prism', member: 'getThemeConfig', args: [], fallback: themeConfig() },
     { bridge: 'prism', member: 'updateThemeConfig', args: [{ variant: 'nocturne', glassOpacity: 0.5 }], fallback: themeConfig({ variant: 'nocturne', glassOpacity: 0.5 }) },
     { bridge: 'prism', member: 'windowControl', args: ['minimize'], fallback: false },
-    { bridge: 'prism', member: 'getRuntimeConfig', args: [], fallback: { serverOrigin: null, serverToken: null, embeddedServer: true, appVersion: '1.7.2' } },
+    { bridge: 'prism', member: 'getRuntimeConfig', args: [], fallback: { serverOrigin: null, serverToken: null, embeddedServer: true, appVersion: '1.8.0' } },
   ] satisfies FallbackCase[])('$bridge.$member degrades to $fallback', async ({ bridge, member, args, fallback }) => {
     const target = (bridgeFor(bridge) as unknown as Record<string, unknown>)[member];
     const actual = typeof target === 'function' ? await (target as (...input: unknown[]) => unknown)(...args) : target;

@@ -12,8 +12,8 @@ const WATCHED_CONTRACT_PATHS = [
   'apps/desktop/src/main/server/',
   'apps/desktop/src/shared/',
   'apps/desktop/src/renderer/api/',
-  'packages/app-core/src/lib/desktopFlag.ts',
-  'packages/app-ui/src/style.css',
+  'apps/desktop/src/renderer/core/lib/desktopFlag.ts',
+  'apps/desktop/src/renderer/ui/style.css',
   'packages/kap-server/src/',
 ];
 

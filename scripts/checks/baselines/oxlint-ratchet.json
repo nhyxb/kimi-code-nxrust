@@ -467,6 +467,7 @@
     "apps/desktop/tests/main/fixtures/screenshot-windows-native.cjs": 6,
     "apps/desktop/tests/perf/history-window/run.cjs": 5,
     "apps/desktop/tests/perf/layout-jitter/run.cjs": 4,
+    "apps/desktop/tests/perf/session-list/run.cjs": 5,
     "apps/desktop/tests/smoke/screenshot-presentation.cjs": 8,
     "apps/vscode/test/extension-host/index.cjs": 5
   },

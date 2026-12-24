@@ -102,6 +102,7 @@ const CAPABILITY_CDN = /cdn\.kimi\.com\/(?:webbridge|kimi-computer-use)\//;
 const STATIC_PAGE_RUNNERS = new Set([
   'apps/desktop/tests/perf/history-window/run.cjs',
   'apps/desktop/tests/perf/layout-jitter/run.cjs',
+  'apps/desktop/tests/perf/session-list/run.cjs',
   'apps/desktop/tests/smoke/screenshot-presentation.cjs',
 ]);
 const PLUGIN_MARKETPLACE_REPLY = /(?:new Response\(\s*JSON\.stringify\(|Response\.json\(|\.end\(\s*JSON\.stringify\()\s*(?:\{\s*plugins\b|(?:catalog|marketplace)\w*\b)/g;

@@ -8,35 +8,28 @@ app.commandLine.appendSwitch('js-flags', '--expose-gc');
 const [output, ...variants] = process.argv.slice(2);
 const results = [];
 app.on('window-all-closed', () => {});
-async function takeHeapSnapshot(win, file) {
-  const chunks = [];
-  const onMessage = (_event, method, params) => {
-    if (method === 'HeapProfiler.addHeapSnapshotChunk') chunks.push(params.chunk);
-  };
-  win.webContents.on('debugger-message', onMessage);
-  await win.webContents.debugger.sendCommand('HeapProfiler.enable');
-  await win.webContents.debugger.sendCommand('HeapProfiler.collectGarbage');
-  await win.webContents.debugger.sendCommand('HeapProfiler.takeHeapSnapshot', { reportProgress: false });
-  win.webContents.removeListener('debugger-message', onMessage);
-  await writeFile(file, chunks.join(''));
-  console.log('[snapshot]', file);
+let directory = '';
+
+async function serve(request, response) {
+  try {
+    const pathname = new URL(request.url, 'http://localhost').pathname;
+    if (process.env.PERF_IMAGES && pathname === '/history-image-retry.gif') {
+      response.setHeader('Content-Type', 'image/gif');
+      response.end(Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'));
+      return;
+    }
+    const path = pathModule.resolve(directory, '.' + (pathname === '/' ? '/index.html' : pathname));
+    const relative = pathModule.relative(directory, path);
+    if (relative === '' || relative.startsWith('..') || pathModule.isAbsolute(relative)) throw new Error('Invalid path');
+    const body = await readFile(path);
+    response.setHeader('Content-Type', ({ '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.wasm': 'application/wasm' })[pathModule.extname(path)] || 'application/octet-stream');
+    response.end(body);
+  } catch { response.writeHead(404).end(); }
 }
+
 app.whenReady().then(async () => {
-  let directory = '';
-  const server = createServer(async (request, response) => {
-    try {
-      const pathname = new URL(request.url, 'http://localhost').pathname;
-      if (process.env.PERF_IMAGES && pathname === '/history-image-retry.gif') {
-        response.setHeader('Content-Type', 'image/gif');
-        response.end(Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'));
-        return;
-      }
-      const path = pathModule.resolve(directory, '.' + (pathname === '/' ? '/index.html' : pathname));
-      if (!pathModule.relative(directory, path) || pathModule.relative(directory, path).startsWith('..') || pathModule.isAbsolute(pathModule.relative(directory, path))) throw new Error('Invalid path');
-      const body = await readFile(path);
-      response.setHeader('Content-Type', ({ '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.wasm': 'application/wasm' })[pathModule.extname(path)] || 'application/octet-stream');
-      response.end(body);
-    } catch { response.writeHead(404).end(); }
+  const server = createServer((request, response) => {
+    void serve(request, response);
   }).listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   try {
@@ -217,4 +210,4 @@ app.whenReady().then(async () => {
     server.close();
     app.quit();
   }
-}).catch(error => { console.error(error); app.exit(1); });
+}).catch(() => app.exit(1));

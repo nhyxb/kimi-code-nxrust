@@ -91,6 +91,7 @@ function mountPanel(options: {
   vi.spyOn(store, 'loadSshConfig').mockImplementation(
     options.loadSshHosts ?? (async () => ({ configPath: '', exists: false, hosts: [] })),
   );
+  vi.spyOn(store, 'loadWslDistros').mockImplementation(async () => ({ available: false, distros: [] }));
   vi.spyOn(store, 'test').mockImplementation((definition, signal) => test(definition, signal));
   vi.spyOn(store, 'save').mockImplementation(save);
   vi.spyOn(store, 'remove').mockImplementation(remove);
@@ -320,7 +321,7 @@ describe('HostsPanel', () => {
     useConfirmDialog().settle(true);
     await vi.waitFor(() => expect(remove).toHaveBeenCalledExactlyOnceWith('devbox'));
     await flush();
-    expect([...host.querySelectorAll('.re-row-name')].map((node) => node.textContent)).toEqual(['other']);
+    expect([...host.querySelectorAll('.re-row-name')].map((node) => node.textContent?.trim())).toEqual(['other']);
   });
 });
 
@@ -451,7 +452,7 @@ describe('HostsPanel SSH config hosts', () => {
     await nextTick();
     expect(host.querySelector('.re-page')).toBeNull();
     expect(host.querySelector('.re-hosts')).toBeNull();
-    expect(host.querySelector('.re-row-name')?.textContent).toBe('devbox');
+    expect(host.querySelector('.re-row-name')?.textContent?.trim()).toBe('devbox');
   });
 
   it('adds a host in one click by saving it and connecting, without testing first', async () => {
@@ -464,7 +465,7 @@ describe('HostsPanel SSH config hosts', () => {
     expect(test).not.toHaveBeenCalled();
     expect(connect).toHaveBeenCalledExactlyOnceWith(NEW_ID);
     expect(host.querySelector('.re-hosts')).toBeNull();
-    expect([...host.querySelectorAll('.settings-group .re-row-name')].map((node) => node.textContent)).toEqual(['devbox', 'gpu']);
+    expect([...host.querySelectorAll('.settings-group .re-row-name')].map((node) => node.textContent?.trim())).toEqual(['devbox', 'gpu']);
     expect(host.querySelector('.re-page')).toBeNull();
     addButton().click();
     await nextTick();
@@ -656,7 +657,7 @@ describe('HostsPanel navigation and row actions', () => {
 
 describe('HostsPanel model setup', () => {
   function rowOf(id: string): HTMLElement {
-    return [...host.querySelectorAll<HTMLElement>('.re-item')].find((item) => item.querySelector('.re-row-name')?.textContent === id)!;
+    return [...host.querySelectorAll<HTMLElement>('.re-item')].find((item) => item.querySelector('.re-row-name')?.textContent?.trim() === id)!;
   }
 
   function statusOf(id: string): string {

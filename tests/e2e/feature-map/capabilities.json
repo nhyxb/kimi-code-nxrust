@@ -51,7 +51,7 @@
     {"id": "search", "name": "搜索文件", "stage": "work", "features": ["L04", "L05"]},
     {"id": "web-search", "name": "上网搜索", "stage": "work", "features": ["L17", "L20", "G24"]},
     {"id": "approval", "name": "审批", "stage": "work", "features": ["32", "T57", "A14"]},
-    {"id": "permission-mode", "name": "切换权限模式", "stage": "work", "features": ["31", "T03", "T01", "T02", "A09", "C14", "C15", "G05"]},
+    {"id": "permission-mode", "name": "切换权限模式", "stage": "work", "features": ["31", "T03", "T01", "T02", "A09", "C14", "C15", "G05", "C47"]},
     {"id": "permission-rules", "name": "配置权限规则", "stage": "work", "features": ["G20"]},
     {"id": "tool-cards", "name": "看工具卡详情", "stage": "work", "features": ["44", "T56"]},
     {"id": "turn-diff", "name": "每回合改动", "stage": "work", "features": ["85"]},

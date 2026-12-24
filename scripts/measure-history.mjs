@@ -13,7 +13,7 @@ console.log(`History performance evidence: ${dir}`);
 const electron = createRequire(new URL('../apps/desktop/package.json', import.meta.url))('electron');
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('PERF_') && key !== 'ELECTRON_RUN_AS_NODE'));
 function run(command, args, extra = {}) {
-  const child = spawnSync(command, args, { cwd: root, stdio: 'inherit', timeout: 180_000, env: { ...env, ...extra } });
+  const child = spawnSync(command, args, { cwd: root, stdio: 'inherit', timeout: 600_000, env: { ...env, ...extra } });
   if (child.error) throw child.error;
   if (child.status !== 0) throw new Error(`History benchmark failed (exit=${child.status}, signal=${child.signal})`);
 }

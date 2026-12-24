@@ -1,8 +1,8 @@
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 const require = createRequire(new URL('../../../package.json', import.meta.url));
-const { build } = await import(require.resolve('vite'));
+const { build } = await import(pathToFileURL(require.resolve('vite')).href);
 const root = fileURLToPath(new URL('.', import.meta.url));
 const fixtureClient = resolve(root, 'client.mjs');
 const clientLayer = fileURLToPath(new URL('../../../src/renderer/client/', import.meta.url));

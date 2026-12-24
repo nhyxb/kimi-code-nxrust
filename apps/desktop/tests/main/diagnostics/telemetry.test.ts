@@ -64,7 +64,7 @@ function makeCore(configValue: unknown, opts: { getThrows?: boolean } = {}) {
     }),
   };
   const telemetryService = {
-    addAppender: vi.fn(),
+    addAppender: vi.fn(() => ({ dispose: vi.fn() })),
     track: vi.fn(),
     track2: vi.fn(),
     shutdown: vi.fn().mockResolvedValue(undefined),

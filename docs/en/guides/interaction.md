@@ -86,6 +86,15 @@ Always Ask mode also runs shell commands such as `ls`, `cat`, `rg`, `find`, or `
 
 **Never Ask mode** (formerly Auto), enabled with `/auto`, is the fully unattended mode: every tool approval is handled automatically, including sensitive files, and the agent never asks you questions — it decides everything on its own. The one exception is Plan mode: a plan still waits for your review before the agent carries it out. The built-in dangerous-command guard asks for your confirmation before commands such as `shutdown`, `reboot`, or `rm -rf` in Always Ask and Ask When Needed mode; in Never Ask mode these commands run without interruption. With experimental **Tool approval review** (`auto_review`) enabled, Ask When Needed and Never Ask modes send `Bash` and MCP tool calls (including these dangerous commands) to a separate model for review first: when the reviewer denies a call, Ask When Needed mode asks you to confirm and Never Ask mode returns an error without running it. If the review times out, Kimi Code silently falls back to each mode's normal permission handling; if the reviewer is temporarily unavailable due to rate limits or service errors, Kimi Code shows a warning and falls back to each mode's normal permission handling; configuration or authentication errors still block the call with an error. Other built-in tools such as `Edit` and `Write` skip review and keep each mode's existing approval rules.
 
+### Approve for me
+
+**Approve for me** is the Codex-style way to delegate approvals: an AI model reviews tool and command permissions on your behalf. By default it inherits the current session's model, and you can also pin a dedicated reviewer model.
+
+- **Desktop permission picker**: choose "Approve for me" in the composer's permission menu to switch to Ask When Needed with tool approval review enabled. Switching back to a manual mode such as Always Ask turns review off again; Never Ask keeps it on.
+- **Set a default**: open **Settings → Agent & sessions → Approve for me**, enable the switch, and pick either "Inherit current model (default)" or a dedicated reviewer model.
+- **CLI**: start with `kimi --approve-for-me` to run in this mode with the reviewer model inherited from the session. `--auto` wins when combined with it, and `-p` print mode never escalates permissions implicitly.
+- **Review scope**: identical to `auto_review` above — only `Bash` and MCP calls not already allowed by explicit rules and not statically provable as safe are reviewed; when a call is dangerous, ambiguous, or the reviewer is unavailable, it falls back to the current permission mode's confirmation or rejection rules.
+
 
 ## Mode switching
 

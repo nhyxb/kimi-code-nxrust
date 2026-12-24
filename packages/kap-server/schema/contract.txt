@@ -174,6 +174,7 @@ GET /api/v1/catalog/providers/{catalog_id} response 200<code=50004>: shape 83ada
 GET /api/v1/catalog/providers/{catalog_id}: operation
 GET /api/v1/catalog/providers: operation
 GET /api/v1/config response 200.code: enum 0
+GET /api/v1/config response 200.data.auto_review: any optional
 GET /api/v1/config response 200.data.auto_session_title: boolean optional
 GET /api/v1/config response 200.data.background: any optional
 GET /api/v1/config response 200.data.default_model: string optional
@@ -310,6 +311,21 @@ GET /api/v1/hosts:ssh-hosts response 200.msg: string
 GET /api/v1/hosts:ssh-hosts response 200.request_id: string
 GET /api/v1/hosts:ssh-hosts response 200: object closed
 GET /api/v1/hosts:ssh-hosts: operation
+GET /api/v1/hosts:wsl-distros response 200.code: enum 0
+GET /api/v1/hosts:wsl-distros response 200.data.available: boolean
+GET /api/v1/hosts:wsl-distros response 200.data.distros: array
+GET /api/v1/hosts:wsl-distros response 200.data.distros[].is_default: boolean
+GET /api/v1/hosts:wsl-distros response 200.data.distros[].name: string
+GET /api/v1/hosts:wsl-distros response 200.data.distros[].state: string
+GET /api/v1/hosts:wsl-distros response 200.data.distros[].version: number
+GET /api/v1/hosts:wsl-distros response 200.data.distros[]: object closed
+GET /api/v1/hosts:wsl-distros response 200.data.error: string optional
+GET /api/v1/hosts:wsl-distros response 200.data: object closed
+GET /api/v1/hosts:wsl-distros response 200.details: any optional
+GET /api/v1/hosts:wsl-distros response 200.msg: string
+GET /api/v1/hosts:wsl-distros response 200.request_id: string
+GET /api/v1/hosts:wsl-distros response 200: object closed
+GET /api/v1/hosts:wsl-distros: operation
 GET /api/v1/kap.md response 200: string
 GET /api/v1/kap.md: operation
 GET /api/v1/mcp/auth-statuses param query:cwd: string minLength=1 optional
@@ -2034,6 +2050,7 @@ POST /api/v1/capabilities/{capability_id}:request-permissions response 200<code=
 POST /api/v1/capabilities/{capability_id}:request-permissions response 200<code=40925>.request_id: string
 POST /api/v1/capabilities/{capability_id}:request-permissions response 200<code=40925>: object closed
 POST /api/v1/capabilities/{capability_id}:request-permissions: operation
+POST /api/v1/config request.auto_review: any optional
 POST /api/v1/config request.auto_session_title: boolean optional
 POST /api/v1/config request.background: any optional
 POST /api/v1/config request.default_model: string optional
@@ -2068,6 +2085,7 @@ POST /api/v1/config request.yolo: boolean optional
 POST /api/v1/config request: object
 POST /api/v1/config response 200: oneOf
 POST /api/v1/config response 200<code=0>.code: enum 0
+POST /api/v1/config response 200<code=0>.data.auto_review: any optional
 POST /api/v1/config response 200<code=0>.data.auto_session_title: boolean optional
 POST /api/v1/config response 200<code=0>.data.background: any optional
 POST /api/v1/config response 200<code=0>.data.default_model: string optional
@@ -5581,6 +5599,7 @@ ws server message response.task: object optional
 ws server message response.type: const "response"
 ws server message response: object
 ws server message session_event: oneOf
+ws server message session_event<config>.config.auto_review: any optional
 ws server message session_event<config>.config.auto_session_title: boolean optional
 ws server message session_event<config>.config.background: any optional
 ws server message session_event<config>.config.default_model: string optional

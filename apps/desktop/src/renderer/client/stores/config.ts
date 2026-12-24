@@ -24,13 +24,13 @@ import {
 } from '../../core/lib';
 import type { OperationFailureReporter } from '../contracts';
 import { clientPinia } from './pinia';
-import { hostsStore } from './hosts';
 import { modelsStore } from './models';
 import { setTelemetryDisabled } from '../../lib/track';
 
 export interface ConfigHooks {
   pushOperationFailure: OperationFailureReporter;
   pushConfigWarnings: (warnings: readonly { domain?: string; message: string }[]) => void;
+  readyHosts?: () => string[];
 }
 
 let configHooks: ConfigHooks | null = null;
@@ -546,9 +546,9 @@ export const useConfigStore = defineStore('kimi.config', () => {
         ...experimentalFlags.value,
         auto_review: patch.enabled,
       };
-      const readyHosts = hostsStore().hosts.filter((h) => h.status === 'ready');
+      const readyHosts = configHooks?.readyHosts?.() ?? [];
       await Promise.all(
-        readyHosts.map((h) => syncApproveForMeToHost(h.id, patch.enabled as boolean)),
+        readyHosts.map((h) => syncApproveForMeToHost(h, patch.enabled as boolean)),
       );
     }
     return ok;

@@ -180,7 +180,7 @@ describe('SshKapBridge WSL transport', () => {
       try {
         resolve(spec.args);
       } catch (err) {
-        reject(err);
+        reject(err instanceof Error ? err : new Error(String(err)));
       } finally {
         bridge.dispose();
       }

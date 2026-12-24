@@ -1,0 +1,8 @@
+{
+  "name": "kimi-code-desktop-win-rs",
+  "version": "1.8.0",
+  "private": true,
+  "description": "Windows-native Kimi Code desktop shell (Tauri + sidecar) — workspace member so lint and tooling see this app",
+  "license": "MIT",
+  "type": "module"
+}

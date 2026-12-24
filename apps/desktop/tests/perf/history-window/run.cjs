@@ -18,7 +18,7 @@ app.whenReady().then(async () => {
         return;
       }
       const path = pathModule.resolve(directory, '.' + (pathname === '/' ? '/index.html' : pathname));
-      if (!path.startsWith(directory + '/')) throw new Error('Invalid path');
+      if (!pathModule.relative(directory, path) || pathModule.relative(directory, path).startsWith('..') || pathModule.isAbsolute(pathModule.relative(directory, path))) throw new Error('Invalid path');
       const body = await readFile(path);
       response.setHeader('Content-Type', ({ '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.wasm': 'application/wasm' })[pathModule.extname(path)] || 'application/octet-stream');
       response.end(body);
@@ -30,11 +30,11 @@ app.whenReady().then(async () => {
       directory = pathModule.resolve(variant);
       for (const name of [process.env.PERF_MOBILE ? 'mobile' : 'history']) {
         const win = new BrowserWindow({ width: process.env.PERF_MOBILE ? 390 : 1280, height: 900, show: false, webPreferences: { backgroundThrottling: false } });
-        if (!process.env.PERF_HEADLESS) win.showInactive();
         const errors = [];
         win.webContents.on('console-message', event => { if (event.level === 'error') { errors.push(event.message); console.error(event.message); } });
         await win.loadURL(`http://127.0.0.1:${server.address().port}/`);
-        await win.webContents.executeJavaScript('document.fonts.ready.then(() => true)');
+        await win.webContents.executeJavaScript('(async () => { await document.fonts.ready; for (let waited = 0; typeof window.replay !== "function" && waited < 60_000; waited += 25) await new Promise(resolve => setTimeout(resolve, 25)); return typeof window.replay === "function"; })()');
+        if (!process.env.PERF_HEADLESS) win.showInactive();
         win.webContents.debugger.attach('1.3');
         await win.webContents.debugger.sendCommand('Performance.enable');
         if (process.env.PERF_NAVIGATION || process.env.PERF_BEHAVIOR || process.env.PERF_SCROLL_KEYS || process.env.PERF_FOLLOW || process.env.PERF_MOBILE) await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });

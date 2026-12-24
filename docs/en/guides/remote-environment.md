@@ -116,6 +116,16 @@ remoteBin = "kimi"
 defaultCwd = 'C:\work\project'
 ```
 
+## Connecting local WSL (Windows)
+
+The desktop app ships a built-in "Connect WSL" host bridge that turns a local WSL distro into a remote environment — no SSH keys or passwords needed.
+
+- **Automatic discovery**: open **Settings → SSH / WSL → Connect WSL**. The app runs `wsl --list --verbose` to list your distros and marks the default one; pick one to add it in a single click.
+- **Target syntax**: write the host address as `wsl://<distro>`, or `wsl://<user>@<distro>` to log in as a specific user. Distro names accept letters, digits, `.`, `_`, and `-` only.
+- **Executor discovery**: on connect, the app looks for the executor inside the distro in order: `~/.kimi-code/bin/kimi`, `PATH`, `~/.local/bin`, `~/.npm-global/bin`, and common Volta / fnm / nvm locations, so `remoteBin` usually needs no configuration; when it is missing, the error suggests the install command.
+- **Native terminal**: the WinRS ConPTY terminal recognizes `wsl://` hosts and starts the Linux shell with `wsl.exe -d <distro> [--cd <dir>]`, keeping interactivity, colors, and the working directory.
+- **Availability**: Windows desktop / WinRS only. When WSL is missing or not enabled, the distro list stays empty and points at `wsl --install`.
+
 ## Disconnects and reconnecting
 
 - The next tool call tries to reconnect.

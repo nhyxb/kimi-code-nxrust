@@ -2853,6 +2853,7 @@
           "data": {
             "additionalProperties": {},
             "properties": {
+              "auto_review": {},
               "auto_session_title": {
                 "type": "boolean"
               },
@@ -8512,6 +8513,7 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "auto_review": {},
                   "auto_session_title": {
                     "type": "boolean"
                   },
@@ -10677,6 +10679,91 @@
                       "$ref": "#/components/schemas/ErrorValidationFailed"
                     }
                   ]
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "tags": [
+          "hosts"
+        ]
+      }
+    },
+    "/api/v1/hosts:wsl-distros": {
+      "get": {
+        "description": "List local Windows Subsystem for Linux (WSL) distributions available for connection",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        0
+                      ],
+                      "type": "number"
+                    },
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "distros": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "is_default": {
+                                "type": "boolean"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "state": {
+                                "type": "string"
+                              },
+                              "version": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "state",
+                              "version",
+                              "is_default"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "distros"
+                      ],
+                      "type": "object"
+                    },
+                    "details": {},
+                    "msg": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "msg",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
                 }
               }
             },

@@ -2,8 +2,8 @@ import { notifySessionDeleted, notifySessionDestroyed } from '../client/sessionL
 import { persistComposerDraftSnapshot } from '../lib/composerDraftLifecycle';
 import { configureWorkspaceHooks } from '../lib/workspaceHooks';
 import { setAuthHooks } from '../stores/auth';
-import { setConfigHooks } from '../stores/config';
-import { setHostsHooks } from '../stores/hosts';
+import { configStore, setConfigHooks } from '../stores/config';
+import { hostsStore, setHostsHooks } from '../stores/hosts';
 import { sessionListStore, setSessionListHooks } from '../stores/sessionList';
 import { sessionsStore } from '../stores/sessions';
 import { setUiPreferencesHooks } from '../stores/uiPreferences';
@@ -32,6 +32,7 @@ function installStoreHooks(): () => void {
   setConfigHooks({
     pushOperationFailure,
     pushConfigWarnings: warningsStore().pushConfigWarnings,
+    readyHosts: () => hostsStore().hosts.filter((h) => h.status === 'ready').map((h) => h.id),
   });
   setUiPreferencesHooks({ pushOperationFailure });
   setAuthHooks({ reload: () => load(), pushOperationFailure });
@@ -51,6 +52,14 @@ function installStoreHooks(): () => void {
       }
       if (becameDisabled.length > 0) {
         handleUnavailableHosts(becameDisabled);
+      }
+    },
+    onHostBecameReady: (hostId) => {
+      const cfg = configStore();
+      const approveEnabled =
+        cfg.config?.autoReview?.enabled ?? cfg.experimentalFlags['auto_review'] === true;
+      if (approveEnabled) {
+        void cfg.syncApproveForMeToHost(hostId, true);
       }
     },
   });

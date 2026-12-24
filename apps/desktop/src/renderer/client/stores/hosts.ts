@@ -3,7 +3,6 @@ import { computed, ref, shallowReactive } from 'vue';
 import { defineStore } from 'pinia';
 import type { AppHost, AppHostDefinition, AppHostTestResult, AppProviderCopyResult, AppSshConfigHosts, AppWslDistros, KimiWebApi, OAuthLoginStartResult, OAuthRegion } from '../../core/api';
 import { hostDisplayName, hostDisplayState, isHostBlocked, logWarn, type HostDisplayState } from '../../core/lib';
-import { configStore } from './config';
 import { modelsStore } from './models';
 import { clientPinia } from './pinia';
 
@@ -27,6 +26,7 @@ export interface HostSnapshotDiff {
 
 export interface HostsHooks {
   onHostsChanged?: (diff: HostSnapshotDiff) => void;
+  onHostBecameReady?: (hostId: string) => void;
 }
 
 let hostsHooks: HostsHooks | null = null;
@@ -76,12 +76,7 @@ export const useHostsStore = defineStore('kimi.hosts', () => {
     }
     for (const hostId of becameReady) {
       void loadAccount(hostId);
-      const cfg = configStore();
-      const approveEnabled =
-        cfg.config?.autoReview?.enabled ?? cfg.experimentalFlags['auto_review'] === true;
-      if (approveEnabled) {
-        void cfg.syncApproveForMeToHost(hostId, true);
-      }
+      hostsHooks?.onHostBecameReady?.(hostId);
     }
     for (const hostId of Object.keys(providerCopies.value)) {
       if (byId.value[hostId] === undefined) setProviderCopy(hostId, undefined);

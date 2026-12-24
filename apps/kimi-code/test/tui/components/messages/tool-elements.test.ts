@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { join, normalize, sep } from 'node:path';
 
 import {
   resetCapabilitiesCache,
@@ -1310,8 +1310,9 @@ describe('native span links and group rows on the DOM host', () => {
       if (isToolCallId(runningId)) timeline.callStarted(runningId, 'Bash');
       state.transcriptContainer.setTimeline(timeline);
 
-      const deep = 'packages/core/src/services/session/transcript/window/window-projection.ts';
-      const chinese = '文档/项目说明/渲染器/新版全屏渲染器的窗口投影与滚动条行为说明文档.md';
+      const deep = normalize('packages/core/src/services/session/transcript/window/window-projection.ts');
+      const chinese = normalize('文档/项目说明/渲染器/新版全屏渲染器的窗口投影与滚动条行为说明文档.md');
+      const sepPattern = sep === '\\' ? '\\\\' : sep;
       const command = 'pnpm --filter @scope/some-package run build --mode production --verbose';
       const edit = (id: string, path: string, isError: boolean): ToolCallComponent =>
         new ToolCallComponent(
@@ -1348,9 +1349,9 @@ describe('native span links and group rows on the DOM host', () => {
         vt.resize(columns, 24);
         await vt.waitForRender();
         expect(toolRows()).toEqual([
-          expect.stringMatching(/^Edit packages\/core\/src.*… · \+1 -1$/),
-          expect.stringMatching(/^Edit packages\/core\/src.*… · failed$/),
-          expect.stringMatching(/^Edit 文档\/项目说明.*… {1,2}· failed$/),
+          expect.stringMatching(new RegExp(`^Edit packages${sepPattern}core${sepPattern}src.*… · \\+1 -1$`)),
+          expect.stringMatching(new RegExp(`^Edit packages${sepPattern}core${sepPattern}src.*… · failed$`)),
+          expect.stringMatching(new RegExp(`^Edit 文档${sepPattern}项目说明.*… {1,2}· failed$`)),
           expect.stringMatching(/^Bash row-command pnpm --filter.*… · failed$/),
           expect.stringMatching(/^Bash row-running pnpm --filter.*… · \d+s$/),
         ]);
@@ -1384,7 +1385,7 @@ describe('native span links and group rows on the DOM host', () => {
         toolCallDensity: 'balanced',
         thinking: 'grouped',
       });
-      const deep = 'packages/core/src/services/session/transcript/projection.ts';
+      const deep = normalize('packages/core/src/services/session/transcript/projection.ts');
       const command = 'pnpm --filter=@scope/some-package run build --mode production &&\n  node 脚本/检查渲染器.mjs --all\ntrue';
       addUser(state, 'u-open', 'edit the file');
       state.transcriptContainer.addChild(
@@ -1409,7 +1410,7 @@ describe('native span links and group rows on the DOM host', () => {
 
       const edit = rowOf(vt, 'Edit packages');
       expect(screenRows(vt).slice(edit, edit + 2)).toEqual([
-        ' ● Edit packages/core/src/services/session/transcript/proje',
+        ` ● Edit ${normalize('packages/core/src/services/session/transcript/proje')}`,
         '        ction.ts · +2 -1',
       ]);
       expect(await drag(vt, [0, edit], [59, edit + 1])).toBe(`Edit ${deep} · +2 -1`);
@@ -1465,6 +1466,110 @@ describe('native span links and group rows on the DOM host', () => {
       expect(opened).toContain('the build broke');
       expect(opened).toContain('--verbose');
       expect(opened.match(/· failed/g)).toHaveLength(1);
+    } finally {
+      screen.stop();
+    }
+  });
+
+  it('lays out the opened steps of a group as its lines do, and puts the target below a tool name that fills the row', async () => {
+    const { state, vt, screen } = await mount(40, 60);
+    try {
+      state.transcriptContainer.setPresentationOptions({
+        fullscreen: true,
+        toolCallDensity: 'compact',
+        thinking: 'grouped',
+      });
+      const steps = [
+        { name: 'mcp__documentation-server__search_pages', args: {}, output: 'no page found' },
+        { name: 'Bash', args: { command: 'npm run build -- --mode production' }, output: 'exit 1' },
+      ];
+      for (const [index, { name, args, output }] of steps.entries()) {
+        const id = `group-step-${String(index)}`;
+        state.transcriptContainer.addChild(
+          new ToolCallComponent({ id, name, args }, { tool_call_id: id, output, is_error: true }),
+        );
+      }
+      state.transcriptContainer.toggleToolOutputExpansion();
+      screen.renderNow();
+      await vt.flush();
+
+      const shown = (columns: number): string[] => {
+        const rows = screenRows(vt);
+        const from = rows.findIndex((row) => row.includes('├ documentation-server:'));
+        const to = rows.findIndex((row) => row.includes('exit 1'));
+        expect(from, String(columns)).toBeGreaterThan(0);
+        return rows.slice(from, to + 1).map((row) => row.slice(CHROME_GUTTER));
+      };
+      expect(shown(60)).toEqual([
+        '├ documentation-server: search_pages · failed',
+        '│   no page found',
+        '└ Bash npm run build -- --mode production · failed',
+        '    exit 1',
+      ]);
+
+      for (const columns of [44, 30, 26, 60]) {
+        vt.resize(columns, 40);
+        await vt.waitForRender();
+        const lines = state.transcriptContainer.render(columns).map((line) => stripAnsi(line).trimEnd());
+        const from = lines.findIndex((line) => line.includes('├ documentation'));
+        expect(shown(columns), String(columns)).toEqual(
+          lines.slice(from, from + shown(columns).length).map((line) => line.slice(CHROME_GUTTER)),
+        );
+      }
+
+      vt.resize(28, 40);
+      await vt.waitForRender();
+      expect(shown(28).slice(0, 3)).toEqual([
+        '├ documentation-server:',
+        '│ search_pages · failed',
+        '│   no page found',
+      ]);
+    } finally {
+      screen.stop();
+    }
+  });
+
+  it('copies only what a running command has printed, not the time or the key hint below it', async () => {
+    const { state, vt, screen } = await mount(24, 60);
+    const run = new ShellRunComponent(() => {});
+    try {
+      run.append('built a.js\nbuilt b.js\n');
+      state.transcriptContainer.addChild(run);
+      screen.renderNow();
+      await vt.flush();
+
+      const from = rowOf(vt, 'built a.js');
+      const to = rowOf(vt, 'ctrl+b to run in background');
+      expect(to).toBe(from + 3);
+      expect(await drag(vt, [0, from], [59, to])).toBe('built a.js\nbuilt b.js');
+    } finally {
+      run.dispose();
+      screen.stop();
+    }
+  });
+
+  it('copies an edit without its line numbers on a terminal that shows no colours', async () => {
+    chalk.level = 0;
+    const { state, vt, screen } = await mount(24, 60);
+    try {
+      state.transcriptContainer.setPresentationOptions({
+        fullscreen: true,
+        toolCallDensity: 'ungrouped',
+        thinking: 'ungrouped',
+      });
+      const edit = new ToolCallComponent(
+        { id: 'plain-edit', name: 'Edit', args: { path: 'a.txt', old_string: 'same\nold text', new_string: 'same\nnew text' } },
+        { tool_call_id: 'plain-edit', output: 'Replaced 1 occurrence in a.txt', is_error: false },
+      );
+      edit.setExpanded(true);
+      state.transcriptContainer.addChild(edit);
+      screen.renderNow();
+      await vt.flush();
+
+      const from = rowOf(vt, 'same');
+      const to = rowOf(vt, 'new text');
+      expect(screenRows(vt)[to]).toMatch(/2 +\+ new text$/);
+      expect(await drag(vt, [0, from], [59, to])).toBe('  same\n- old text\n+ new text');
     } finally {
       screen.stop();
     }

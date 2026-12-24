@@ -377,7 +377,6 @@ async function executeTool(
     return {
       ...(fields['brief'] === undefined ? {} : { brief: fields['brief'] }),
       ...(fields['spill'] === undefined ? {} : { spill: fields['spill'] }),
-      ...(fields['spillExempt'] === undefined ? {} : { spillExempt: fields['spillExempt'] }),
       ...(fields['truncated'] === undefined ? {} : { truncated: fields['truncated'] }),
       ...(final.stopTurn === undefined ? {} : { stopTurn: final.stopTurn }),
       ...(final.stopTurnReason === undefined ? {} : { stopTurnReason: final.stopTurnReason }),
@@ -1858,6 +1857,25 @@ describe('BashTool background mode', () => {
     const info = agentTaskInfo(handler as Parameters<typeof agentTaskInfo>[0]);
     expect(info.status).toBe(kept ? 'lost' : 'killed');
     expect(info.stopReason?.includes('pid 125') ?? false).toBe(kept);
+  });
+
+  it('says how to find a kept command on Windows, where the pid is only its launcher', async () => {
+    const { proc } = pendingProcess();
+    const { runner } = createTestRunner({ ...proc, exitCode: null, unref: vi.fn(), outputFile: 'C:\\nonexistent\\output.log' });
+    const { service } = createTaskChannel();
+    const tool = bashTool(runner, createTestEnv(windowsBashEnv), createTestCtx(), service, stubConfig({ task: { keepAliveOnExit: true } }));
+    const started = executeTool(tool, context({ command: 'npm run dev', run_in_background: true, description: 'dev server' }));
+    await vi.waitFor(() => expect(proc.wait).toHaveBeenCalled());
+    const handler = [...channelsByTool.get(tool)!.handlers.values()][0]!;
+
+    void handler.stop(CLOSED);
+    await handler.wait();
+    await started;
+
+    const { stopReason } = agentTaskInfo(handler as Parameters<typeof agentTaskInfo>[0]);
+    expect(stopReason).toContain('left this command running');
+    expect(stopReason).toContain('taskkill //T //F //PID <pid>');
+    expect(stopReason).not.toContain('125');
   });
 
   it('timeout-stops a background task when an explicit timeout is passed', async () => {

@@ -7,6 +7,7 @@ import type { HostEntry } from '@moonshot-ai/agent-core-v2';
 import { HOST_API_LEVEL, HOST_PROTOCOL_VERSION } from './hostProtocol';
 import type { HostSession } from './hostSession';
 import { StdioHostSession } from './stdioHostSession';
+import { sshMultiplexArgs } from './sshOptions';
 import {
   classifyWslFailure,
   decodeWslOutputBuffer,
@@ -99,8 +100,7 @@ export function remoteBinCommand(remoteBin: string | undefined): string {
 }
 
 export function remoteKimiCommand(remoteBin: string | undefined, subcommand: string): string {
-  const bin = remoteBinCommand(remoteBin);
-  return `${bin} --version; ${bin} ${subcommand}`;
+  return `${remoteBinCommand(remoteBin)} ${subcommand}`;
 }
 
 export function classifySshFailure(stderr: string, exitCode: number | null): HostConnectFailure {
@@ -176,6 +176,10 @@ function identityArgs(entry: HostEntry): string[] {
   return entry.identityFile === undefined
     ? []
     : ['-i', entry.identityFile, '-o', 'IdentitiesOnly=yes'];
+}
+
+function baseSshArgs(entry: HostEntry, platform: NodeJS.Platform): string[] {
+  return ['-T', ...SSH_OPTIONS, ...sshMultiplexArgs({ platform }), ...identityArgs(entry)];
 }
 
 interface ActiveHostSession {
@@ -256,6 +260,7 @@ export interface SshKapBridgeOptions {
   readonly wslProgram?: string;
   readonly env?: NodeJS.ProcessEnv;
   readonly onChange?: () => void;
+  readonly platform?: NodeJS.Platform;
 }
 
 export class SshKapBridge {
@@ -272,6 +277,7 @@ export class SshKapBridge {
   private readonly sshProgram: string;
   private readonly wslProgram: string;
   private readonly env: NodeJS.ProcessEnv;
+  private readonly platform: NodeJS.Platform;
 
   constructor(
     private readonly entry: HostEntry,
@@ -280,6 +286,7 @@ export class SshKapBridge {
     this.sshProgram = options.sshProgram ?? 'ssh';
     this.wslProgram = options.wslProgram ?? 'wsl.exe';
     this.env = options.env ?? process.env;
+    this.platform = options.platform ?? process.platform;
   }
 
   private transportSpec(subcommand: string): { program: string; args: string[]; isWsl: boolean } {
@@ -295,9 +302,7 @@ export class SshKapBridge {
     return {
       program: this.sshProgram,
       args: [
-        '-T',
-        ...SSH_OPTIONS,
-        ...identityArgs(this.entry),
+        ...baseSshArgs(this.entry, this.platform),
         this.entry.host,
         remoteKimiCommand(this.entry.remoteBin, subcommand),
       ],
@@ -394,7 +399,22 @@ export class SshKapBridge {
     const spec = this.transportSpec('server ensure-daemon --probe');
     const result = await this.collect(spec.program, spec.args, VERSION_TIMEOUT_MS, spec.isWsl);
     if (checkBootstrapOutput(result.stdout)) return;
-    throw sshFailure(result, spec.isWsl);
+    throw await this.withOutdatedVersion(sshFailure(result, spec.isWsl));
+  }
+
+  private async withOutdatedVersion(error: unknown): Promise<unknown> {
+    if (
+      this.disposed ||
+      !(error instanceof HostConnectError) ||
+      error.failure !== 'executor_outdated' ||
+      error.remoteVersion !== undefined
+    ) {
+      return error;
+    }
+    const spec = this.transportSpec('--version');
+    const result = await this.collect(spec.program, spec.args, VERSION_TIMEOUT_MS, spec.isWsl);
+    const version = readVersionLine(result.stdout);
+    return version === undefined ? error : new HostConnectError(error.failure, error.message, version);
   }
 
   private update(status: HostStatus, failure?: HostConnectFailure, error?: string): void {
@@ -417,7 +437,8 @@ export class SshKapBridge {
       this.cancelReconnect();
       this.update('ready');
       return active.session;
-    } catch (error) {
+    } catch (caught) {
+      const error = await this.withOutdatedVersion(caught);
       const failure = error instanceof HostConnectError ? error.failure : 'unknown';
       const message = error instanceof Error ? error.message : String(error);
       this.sessionValue = undefined;

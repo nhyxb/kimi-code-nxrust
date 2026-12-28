@@ -28,7 +28,7 @@ All flags are optional — run `kimi` directly to enter an interactive session:
 | `--skills-dir <dir>` | | Load Skills from the specified directory, replacing the automatically discovered user and project directories. Can be repeated |
 | `--agent <name>` | | Start a new session with the specified agent as the main Agent. Cannot be combined with `--session`/`--continue` |
 | `--agent-file <path>` | | Load a custom agent from a Markdown file for the new session and select it. Cannot be repeated or combined with `--agent`, `--session`, or `--continue` |
-| `--add-dir <dir>` | | Add an extra workspace directory for this session. Relative paths resolve against the current working directory. Can be repeated |
+| `--add-dir <dir>` | | Add an extra workspace directory for this session only. The directory is saved with the session and loads again when you resume it; when used while resuming, it is added to the saved ones. Relative paths resolve against the current working directory. Can be repeated |
 | `--worktree [name]` | `-w` | Start a new session in a fresh [Git worktree](../guides/worktrees.md). Generates a name when omitted |
 | `--worktree-base <ref>` | | Starting commit, branch, or tag for the new worktree. Requires `--worktree` |
 
@@ -343,13 +343,11 @@ kimi export 01HZ...XYZ -o ./bug-report.zip --no-include-global-log
 
 ### `kimi migrate`
 
-Migrate local data from a legacy kimi-cli installation to kimi-code, including session history and configuration files. Runs entirely interactively, guiding you through the full process.
+Migrate local data from a legacy kimi-cli installation to Kimi Code, including session history and configuration files. By default, the CLI asks what to import. Before importing sessions again, [check how to protect newer messages](../guides/migration.md#how-to-migrate).
 
 ```sh
 kimi migrate
 ```
-
-For full migration instructions, see [Migrating from kimi-cli](../guides/migration.md).
 
 ### `kimi import-sessions`
 

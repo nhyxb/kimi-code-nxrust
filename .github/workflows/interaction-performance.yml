@@ -18,6 +18,11 @@ permissions:
 
 env:
   REFERENCE_COMMIT: fba05fe11870560d3235453eb4bd5e4d0d66ae06
+  # nxrust fork: request costs on Windows are compared against the fork's own
+  # pure upstream 1.8.0 sync instead of the older timing reference, so they
+  # only fail when the fork's changes add or grow requests (mirrors upstream
+  # MoonshotAI/kimi-code#7363, whose cost reference this fork does not have).
+  COST_REFERENCE_COMMIT: cccb0b8fb34d1c8a855481ea60a01dded7931c90
 
 jobs:
   plan:
@@ -117,6 +122,13 @@ jobs:
           test -s apps/kimi-code/dist/main.mjs
           test -s apps/kimi-code/web-dist/index.html
           node -p "'PERF_REFERENCE_ENTRY='+require('node:path').resolve('apps/kimi-code/dist/main.mjs')" >> "$GITHUB_ENV"
+      - name: Prepare the request cost reference
+        id: cost
+        if: matrix.name == 'windows'
+        uses: ./.github/actions/interaction-reference
+        with:
+          commit: ${{ env.COST_REFERENCE_COMMIT }}
+          directory: .tmp/cost
       - if: matrix.browser
         run: |
           node -p "'PLAYWRIGHT_BROWSERS_PATH='+require('node:path').join(process.env.RUNNER_TEMP,'browsers')" >> "$GITHUB_ENV"
@@ -136,6 +148,7 @@ jobs:
           PERF_METRICS_DIR: ${{ runner.temp }}/nightly-metrics
           NIGHTLY_RESULTS_FILE: ${{ runner.temp }}/e2e-results/interaction.json
           NIGHTLY_RESULTS_SUITE: perf
+          PERF_COST_REFERENCE_ENTRY: ${{ steps.cost.outputs.entry }}
         run: |
           git rev-parse HEAD
           read -ra suites <<< "$FILES"

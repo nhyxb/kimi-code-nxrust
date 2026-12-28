@@ -165,10 +165,13 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          # nxrust fork: the fork publishes no Electron Desktop canaries (only
+          # win-rs releases), so smoke-test upstream's newest public canary.
+          CANARY_REPO: MoonshotAI/kimi-code
         run: |
           display=()
           if [[ "$RUNNER_OS" == Linux ]]; then display=(xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24"); fi
-          "${display[@]}" node scripts/release-smoke/desktop.mjs --canary --repo "$GITHUB_REPOSITORY" --work "$RUNNER_TEMP/desktop" --results "$RUNNER_TEMP/e2e-results/desktop.json"
+          "${display[@]}" node scripts/release-smoke/desktop.mjs --canary --repo "$CANARY_REPO" --work "$RUNNER_TEMP/desktop" --results "$RUNNER_TEMP/e2e-results/desktop.json"
       - name: Write the pass rates of the CLI, VSIX and Desktop checks for the nightly scorecard
         if: ${{ !cancelled() }}
         shell: bash

@@ -8,10 +8,9 @@ import { IHostFileSystem } from '#/os/interface/hostFileSystem';
 import { visibleBuiltinSkills } from './builtin/builtin';
 import {
   builtinProductSkillsEnabled,
-  EXTRA_SKILL_DIRS_SECTION,
   MERGE_ALL_AVAILABLE_SKILLS_SECTION,
+  resolveExtraSkillDirs,
   SKILLS_SECTION,
-  type ExtraSkillDirsConfig,
   type MergeAllAvailableSkillsConfig,
   type SkillsConfig,
 } from './configSection';
@@ -46,7 +45,7 @@ export async function discoverSkillSources(
   const config = accessor.get(IConfigService);
   const flags = accessor.get(IFlagService);
   await config.ready;
-  const extraSkillDirs = config.get<ExtraSkillDirsConfig>(EXTRA_SKILL_DIRS_SECTION) ?? [];
+  const extraSkillDirs = resolveExtraSkillDirs(config, bootstrap);
   const mergeAllAvailableSkills =
     config.get<MergeAllAvailableSkillsConfig>(MERGE_ALL_AVAILABLE_SKILLS_SECTION) ?? true;
   const explicitDirs = bootstrap.args.skillDirs ?? [];

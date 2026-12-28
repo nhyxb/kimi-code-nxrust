@@ -7,6 +7,7 @@
 > **`v1.8.1` 更新**：
 > - 同步上游 `kimi-code-desktop@1.8.1` 及 `main` 后续更新，`window.kimiDesktop` IPC 契约 **173/173** 全部对齐（新增 `saveFile`、`openRemoteInApp`、`whenServerReachable`、`openPrPreviewWindow` 等能力），「帮我审批」「连接 WSL」「关闭上游遥测」等 Fork 增强全部保留。
 > - **免安装 Node.js 的便携包**：打包时只下载一次官方 Node.js v24.16.0 并缓存，将 `node.exe` 直接放入 ZIP 根目录；用户解压后双击 `kimi-code-win-rs.exe` 即可使用，无需另装 Node.js。
+> - **内置 `winrs-theme-pack` 主题技能**：便携包自带 `skills/winrs-theme-pack/`，任意项目中可直接用 `/skill:winrs-theme-pack` 制作、校验与导出主题包。
 >
 > **`v1.8.0` 起核心增强**：
 > - **Codex 风格「帮我审批（Approve for me）」**：由 AI 模型自动评估工具与命令权限（默认继承当前会话模型，也可单独指定审批模型），支持桌面端权限菜单、**设置 → 智能体与会话**、CLI `--approve-for-me`，并自动同步至已连接的 WSL / SSH 远端主机。

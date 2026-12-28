@@ -26,4 +26,4 @@
 
 ## 让 AI 帮你做主题包
 
-在这个仓库里用 Kimi Code CLI 时，项目技能 `winrs-theme-pack`（[`.agents/skills/winrs-theme-pack/`](https://github.com/nhyxb/kimi-code-nxrust/tree/main/.agents/skills/winrs-theme-pack)）可以驱动完整流程：生成 `manifest.json`、tokens 与 CSS，用自带校验脚本对照加载器规则体检，再走上面的导入、热重载与导出步骤。输入 `/skill:winrs-theme-pack`，或直接描述想要的主题。仓库外的用户可按技能文档里的 `kimi.plugin.json` 配方把它打包成插件安装。
+在这个仓库里用 Kimi Code CLI 时，项目技能 `winrs-theme-pack`（[`.agents/skills/winrs-theme-pack/`](https://github.com/nhyxb/kimi-code-nxrust/tree/main/.agents/skills/winrs-theme-pack)）可以驱动完整流程：生成 `manifest.json`、tokens 与 CSS，用自带校验脚本对照加载器规则体检，再走上面的导入、热重载与导出步骤。输入 `/skill:winrs-theme-pack`，或直接描述想要的主题。自 `v1.8.1` 起，WinRS 便携包已内置 `skills\winrs-theme-pack\`，Sidecar 会自动发现，无需手动复制；其他环境仍可把该目录复制到 `~/.kimi-code/skills/`，或按技能文档里的 `kimi.plugin.json` 配方打包成插件安装。

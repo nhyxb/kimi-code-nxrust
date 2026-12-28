@@ -1,5 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { delimiter, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { IEnvironmentService } from '@moonshot-ai/agent-core-v2/app/environment/environment';
 import {
@@ -80,6 +82,22 @@ function parseCorsOrigins(raw: string | undefined): string[] {
   return [...new Set([...defaults, ...extras])];
 }
 
+function resolveBundledSkillsDir(): string | undefined {
+  const sidecarDir = dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    process.env['KIMI_WINRS_BUNDLED_SKILLS_DIR'],
+    resolve(sidecarDir, '..', 'skills'),
+    resolve(sidecarDir, '..', '..', 'skills'),
+    resolve(sidecarDir, '..', '..', '..', '..', '.agents', 'skills'),
+  ];
+  return candidates.find(
+    (candidate): candidate is string =>
+      typeof candidate === 'string' &&
+      candidate.trim().length > 0 &&
+      existsSync(resolve(candidate, 'winrs-theme-pack', 'SKILL.md')),
+  );
+}
+
 async function main(): Promise<void> {
   installGlobalProxyDispatcher();
   process.env['KIMI_CODE_REGION_MARKER'] = 'off';
@@ -94,12 +112,22 @@ async function main(): Promise<void> {
       ? __KIMI_CORE_VERSION__
       : '1.8.1-win-rs');
 
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  const bundledSkillsDir = resolveBundledSkillsDir();
+  if (bundledSkillsDir !== undefined) {
+    const configured = env['KIMI_CODE_EXTRA_SKILL_DIRS']?.trim();
+    env['KIMI_CODE_EXTRA_SKILL_DIRS'] =
+      configured && configured.length > 0
+        ? `${bundledSkillsDir}${delimiter}${configured}`
+        : bundledSkillsDir;
+  }
+
   const handle = await startServer({
     host: '127.0.0.1',
     port: 0,
     logger: createServerLogger({ level: 'warn' }),
     webAssetsDir: webAssetsDir && webAssetsDir.length > 0 ? webAssetsDir : undefined,
-    env: { ...process.env },
+    env,
     serverVersion,
     clientKind: DESKTOP_CLIENT_KIND,
     hostIdentity: {

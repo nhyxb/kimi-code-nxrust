@@ -1,6 +1,9 @@
+import { delimiter } from 'node:path';
+
 import { z } from 'zod';
 
 import { parseBooleanEnv } from '#/_base/utils/env';
+import type { IBootstrapService } from '#/app/bootstrap/bootstrap';
 import {
   type ConfigStripEnv,
   type EnvBindings,
@@ -12,6 +15,20 @@ import { registerConfigSection } from '#/app/config/configSectionContributions';
 export const EXTRA_SKILL_DIRS_SECTION = 'extraSkillDirs';
 export const ExtraSkillDirsConfigSchema = z.array(z.string()).optional();
 export type ExtraSkillDirsConfig = z.infer<typeof ExtraSkillDirsConfigSchema>;
+
+export const ENV_EXTRA_SKILL_DIRS = 'KIMI_CODE_EXTRA_SKILL_DIRS';
+
+export function resolveExtraSkillDirs(
+  config: Pick<IConfigService, 'get'>,
+  bootstrap: Pick<IBootstrapService, 'getEnv'>,
+): readonly string[] {
+  const configured = config.get<ExtraSkillDirsConfig>(EXTRA_SKILL_DIRS_SECTION) ?? [];
+  const fromEnv = (bootstrap.getEnv(ENV_EXTRA_SKILL_DIRS) ?? '')
+    .split(delimiter)
+    .map((dir) => dir.trim())
+    .filter((dir) => dir.length > 0);
+  return [...new Set([...configured, ...fromEnv])];
+}
 
 registerConfigSection(EXTRA_SKILL_DIRS_SECTION, ExtraSkillDirsConfigSchema, {
   defaultValue: [],

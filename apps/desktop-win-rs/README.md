@@ -54,6 +54,7 @@
   - 右下角可交互 Q 版琴键探头陪伴挂件（空闲态 `theme/assets/kimi-girl-chibi-peek.png`），由 `theme/backendStateTracker.ts` 将后端事件归并为 **思考中 / 流式输出 / 等待审批 / 命令报错 / 任务完成** 5 种状态，`theme/companionStage.ts` 切换对应的 `gpt-6-luna` 绘制状态资产（`kimi-girl-state-*.png`）；单击触发轻弹跳+寄语气泡+奏鸣曲音符，双击/右键一键呼出工坊；
   - 标题栏入口与工坊英雄卡星光圆环肖像（`theme/assets/kimi-girl-avatar.png`），极简模式自动切回几何三棱镜徽章。
 - **可热加载、可导入导出的 Theme Pack 主题包**（`src-tauri/src/theme_packs.rs`、`theme/themePackRuntime.ts`、[`THEME_PACKS.md`](./THEME_PACKS.md)）：从 `1.8.0` 起主题以 `manifest.json` 标准化为 Theme Pack v1，Rust 侧监听主题目录变更（约 1 秒内推送 `prism:theme-packs-changed` / `prism:theme-pack-reloaded`）即时替换 CSS、Token、Kimi 娘状态资产与 Win11 DWM 边框色；可导出为 `.kimi-theme.zip`，并导入 `.kimi-theme.zip`、`.zip`、含 `manifest.json` 的目录或单文件 `.json`。内置主题包见 `theme/packs/prism-sonata/manifest.json`。
+- **随包内置 `winrs-theme-pack` 主题技能**：便携 ZIP 自带 `skills/winrs-theme-pack/`（`SKILL.md` 与 `references/` 规范、示例、校验脚本），Sidecar 启动时通过 `KIMI_CODE_EXTRA_SKILL_DIRS` 自动注册为额外技能目录，在任意项目中使用 `/skill:winrs-theme-pack` 即可制作、校验、导出主题包，无需手动复制到用户技能目录。
 - **棱镜光谱折射与琴键微交互**：输入框聚焦与 AI 流式响应时浮现物理七彩折射光环与标题栏流光丝带；活跃会话与标签带极细纵向/横向光谱衬线；`<kbd>` 键帽重塑为微浮雕琴键；标题栏集成 7 键微型钢琴韵律条与可选 Web Audio 泛音合成引擎；底层挂载失焦自动休眠、尊重 `prefers-reduced-motion` 的星月五线谱动态画布。
 
 ### 3. 零冲突上游同步架构

@@ -70,6 +70,13 @@
 - `apps/kimi-code/src/cli/options.ts`、`commands.ts`、`main.ts`：新增 `--approve-for-me`，以「帮我审批」模式启动（底层为 `yolo` + `autoReview`），审批模型默认继承当前会话模型；与 `--auto` 同时使用时以 `--auto` 为准，`-p` 非交互模式不会隐式提升权限。
 - `tests/e2e/feature-map/features/cli.json`：特性映射同步登记。
 
+### 5. 内置 `winrs-theme-pack` 主题技能与额外技能目录环境变量
+
+- `packages/agent-core-v2/src/features/skill/catalog/configSection.ts`：新增 `KIMI_CODE_EXTRA_SKILL_DIRS`（按平台 `path.delimiter` 分隔）与 `resolveExtraSkillDirs()`，把环境变量提供的目录合并进 `extraSkillDirs`（去重，不覆盖用户配置）。
+- `packages/agent-core-v2/src/features/skill/catalog/projectSkills.ts`、`src/features/skill/project/extraFileSkillSource.ts`：统一通过 `resolveExtraSkillDirs()` 读取额外技能目录，确保技能列表与活跃会话都能发现随包技能。
+- `apps/desktop-win-rs/sidecar/kap-host.ts`：启动时在 Sidecar 同级 `skills/winrs-theme-pack/SKILL.md`、上级 `skills/` 或开发态仓库 `.agents/skills/` 中解析内置技能根，并写入 `KIMI_CODE_EXTRA_SKILL_DIRS` 传给 `startServer`。
+- `apps/desktop-win-rs/tools/package-release.mjs`：便携 ZIP 内置 `skills/winrs-theme-pack/`（含 `references/`），并校验 `SKILL.md` 与 `validate-pack.mjs` 存在；技能以真实磁盘目录呈现，因此模型可直接按 `${KIMI_SKILL_DIR}/references/validate-pack.mjs` 执行校验脚本。
+
 ## 标准同步流程
 
 ```bash

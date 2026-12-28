@@ -74,7 +74,7 @@ whenToUse: 当用户想给 WinRS 桌面端换肤、改主题包配色或贴图�
 
 ## 分发为插件（可选）
 
-要让其他机器的 Kimi Code CLI 用户也能用本技能，把目录打包成插件：
+自 `v1.8.1` 起，WinRS 便携包已内置本技能（`skills\winrs-theme-pack\`），Sidecar 会自动发现，无需手动复制。若要让其他机器的 Kimi Code CLI 用户也能用本技能，把目录打包成插件：
 
 ```text
 kimi-winrs-themes/

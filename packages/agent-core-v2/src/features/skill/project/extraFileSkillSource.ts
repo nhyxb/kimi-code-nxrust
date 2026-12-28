@@ -6,7 +6,7 @@ import { IBootstrapService } from '#/app/bootstrap/bootstrap';
 import { IConfigService } from '#/app/config/config';
 import {
   EXTRA_SKILL_DIRS_SECTION,
-  type ExtraSkillDirsConfig,
+  resolveExtraSkillDirs,
 } from '#/features/skill/catalog/configSection';
 import { configuredRoots } from '#/features/skill/catalog/skillRoots';
 import { ISkillDiscovery } from '#/features/skill/catalog/skillDiscovery';
@@ -62,7 +62,7 @@ export class ExtraFileSkillSource extends Disposable implements IExtraFileSkillS
   }
 
   private configuredDirs(): readonly string[] {
-    return this.config.get<ExtraSkillDirsConfig>(EXTRA_SKILL_DIRS_SECTION) ?? [];
+    return resolveExtraSkillDirs(this.config, this.bootstrap);
   }
 
   async load(): Promise<SkillContribution> {

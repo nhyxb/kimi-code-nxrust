@@ -134,4 +134,4 @@
 4. 保存文件后，主题工坊会自动检测到新主题包并支持实时热重载；
 5. 完成后点击 **「导出当前包」** 即可分享给他人一键导入。
 
-也可以用 `winrs-theme-pack` 技能让 AI 代办整个流程（字段规范、CSS 注入顺序、token 全表、校验脚本与常见坑一应俱全）：本仓库内直接输入 `/skill:winrs-theme-pack`；其他项目把 `.agents/skills/winrs-theme-pack/` 复制到 `~/.kimi-code/skills/`，或按 `SKILL.md` 末尾的配方打包成插件安装。
+也可以用 `winrs-theme-pack` 技能让 AI 代办整个流程（字段规范、CSS 注入顺序、token 全表、校验脚本与常见坑一应俱全）：本仓库内直接输入 `/skill:winrs-theme-pack`；从 `v1.8.1` 起 WinRS 便携包已内置 `skills\winrs-theme-pack\`，Sidecar 会自动发现，无需复制；其他环境可把 `.agents/skills/winrs-theme-pack/` 复制到 `~/.kimi-code/skills/`，或按 `SKILL.md` 末尾的配方打包成插件安装。

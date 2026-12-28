@@ -23,8 +23,14 @@ kimi-code-win-rs.exe
 node.exe
 sidecar/
   kap-host.mjs
+skills/
+  winrs-theme-pack/
+    SKILL.md
+    references/
 ```
 
 双击 `kimi-code-win-rs.exe`。在窗口内按 `Alt+Shift+T`，看到[主题工坊](./themes.md)就说明打开的是 WinRS。若本地服务启动失败，先确认 `node.exe` 与 `sidecar` 目录和 EXE 在同一级，并可运行 `.\node.exe --version` 检查内置版本（应为 `v24.16.0`）；如需使用自定义 Node，可设置环境变量 `KIMI_NODE_BIN` 指向可执行文件。
+
+便携包已内置 `skills\winrs-theme-pack\` 主题技能，WinRS 启动时会自动发现，无需手动复制到 `~/.kimi-code/skills/`。在任意项目会话中输入 `/skill:winrs-theme-pack`（或直接描述主题包需求）即可使用。
 
 官方 CLI 的安装脚本不会安装这个桌面版。登录和 CLI 安装见[官方快速上手](https://moonshotai.github.io/kimi-code/zh/guides/getting-started)。

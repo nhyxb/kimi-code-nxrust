@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import {
   copyFileSync,
+  cpSync,
   createWriteStream,
   existsSync,
   mkdirSync,
@@ -183,6 +184,7 @@ function buildReadme({ version, nodeVersion, flavor }) {
     '   - kimi-code-win-rs.exe',
     '   - node.exe',
     '   - sidecar\\kap-host.mjs',
+    '   - skills\\winrs-theme-pack\\',
     '3. Windows 10/11 with Microsoft Edge WebView2 Runtime is required (Windows 11 includes it).',
     '4. Double-click kimi-code-win-rs.exe.',
     '5. Press Alt + Shift + T or click the top-right Kimi avatar to open the Prism Sonata Theme Atelier:',
@@ -190,6 +192,8 @@ function buildReadme({ version, nodeVersion, flavor }) {
     '   - Kimi Companion: Full / Welcome Only / Minimal Emblem',
     '   - Win11 DWM Backdrop: Mica / Mica Alt / Acrylic / Solid',
     '   - Celestial Staff Stage, Prism Refraction, Piano Rhythm & Sonata Audio',
+    '6. The bundled winrs-theme-pack skill is auto-discovered by WinRS; use /skill:winrs-theme-pack',
+    '   or ask in chat to create, validate or export a theme pack.',
     '',
     `Version: v${version} · Prism Sonata`,
     'Repository: https://github.com/nhyxb/kimi-code-nxrust',
@@ -230,6 +234,13 @@ async function main() {
   copyFileSync(exePath, resolve(bundleDir, 'kimi-code-win-rs.exe'));
   copyFileSync(nodeExePath, resolve(bundleDir, 'node.exe'));
   copyFileSync(sidecarPath, resolve(bundleDir, 'sidecar', 'kap-host.mjs'));
+  const bundledSkillDir = resolve(repoRoot, '.agents', 'skills', 'winrs-theme-pack');
+  if (!existsSync(resolve(bundledSkillDir, 'SKILL.md'))) {
+    fail(`missing bundled theme-pack skill: ${bundledSkillDir}`);
+  }
+  cpSync(bundledSkillDir, resolve(bundleDir, 'skills', 'winrs-theme-pack'), {
+    recursive: true,
+  });
   const readmePath = resolve(bundleDir, 'README.txt');
   const readme = buildReadme({ version, nodeVersion, flavor });
   await import('node:fs/promises').then(({ writeFile }) => writeFile(readmePath, readme, 'utf8'));
@@ -246,6 +257,8 @@ async function main() {
     `${bundleName}/kimi-code-win-rs.exe`,
     `${bundleName}/node.exe`,
     `${bundleName}/sidecar/kap-host.mjs`,
+    `${bundleName}/skills/winrs-theme-pack/SKILL.md`,
+    `${bundleName}/skills/winrs-theme-pack/references/validate-pack.mjs`,
     `${bundleName}/README.txt`,
   ]) {
     if (!entries.includes(required)) {

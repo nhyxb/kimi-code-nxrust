@@ -1032,6 +1032,20 @@ describe('systemBridge', () => {
       shellReply: { ok: true },
     },
     {
+      member: 'openRemoteInApp',
+      args: [{ appId: 'vscode', host: 'dev@sample-box', path: '/srv/notes.md', line: 3 }],
+      command: 'open_remote_in_app',
+      payload: { appId: 'vscode', host: 'dev@sample-box', path: '/srv/notes.md', line: 3, isDirectory: null },
+      shellReply: { ok: true },
+    },
+    {
+      member: 'saveFile',
+      args: [{ defaultName: 'report.txt', bytes: new Uint8Array([1, 2, 3]), mimeType: 'text/plain' }],
+      command: 'save_file',
+      payload: { defaultName: 'report.txt', bytes: [1, 2, 3], mimeType: 'text/plain' },
+      shellReply: { saved: true, fileName: 'report.txt' },
+    },
+    {
       member: 'showOpenDialog',
       args: [{ title: 'Open workspace', properties: ['openDirectory'] }],
       command: 'show_open_dialog',
@@ -1106,7 +1120,7 @@ describe('releaseBridge', () => {
   });
 
   it('passes the update status reported by the shell through', async () => {
-    const status = { state: 'downloading', version: '1.8.0', percent: 42 };
+    const status = { state: 'downloading', version: '1.8.1', percent: 42 };
     runtime.invoke.mockResolvedValueOnce(status);
     await expect(bridge.getUpdateStatus()).resolves.toEqual(status);
     expect(runtime.invoke).toHaveBeenCalledExactlyOnceWith('get_update_status', undefined);
@@ -1127,7 +1141,7 @@ describe('releaseBridge', () => {
   });
 
   it.each([
-    { member: 'checkForUpdates', args: [], command: 'check_for_updates', payload: undefined, shellReply: { outcome: 'available', version: '1.8.0' } },
+    { member: 'checkForUpdates', args: [], command: 'check_for_updates', payload: undefined, shellReply: { outcome: 'available', version: '1.8.1' } },
     { member: 'getUpdateAutoDownload', args: [], command: 'get_update_auto_download', payload: undefined, shellReply: false },
     { member: 'getCanaryInfo', args: [], command: 'get_canary_info', payload: undefined, shellReply: { enabled: true, isCanaryBuild: true, isRealCanaryBuild: false } },
     { member: 'canaryImportStableSettings', args: [], command: 'canary_import_stable_settings', payload: undefined, shellReply: { status: 'no-stable-data' } },
@@ -1136,7 +1150,7 @@ describe('releaseBridge', () => {
       args: [],
       command: 'get_pr_preview_state',
       payload: undefined,
-      shellReply: { available: true, hostVersion: '1.8.0', active: { pr: 7 }, lastRollback: null, update: null },
+      shellReply: { available: true, hostVersion: '1.8.1', active: { pr: 7 }, lastRollback: null, update: null },
     },
     {
       member: 'getRuntimeEnvironmentState',
@@ -1159,10 +1173,10 @@ describe('releaseBridge', () => {
     const off = bridge.onUpdateStatus(onUpdateStatus);
     expect(runtime.listen).toHaveBeenCalledExactlyOnceWith('kimi:update-status', expect.any(Function));
     await runtime.settle();
-    runtime.emit('kimi:update-status', { state: 'available', version: '1.8.0' });
+    runtime.emit('kimi:update-status', { state: 'available', version: '1.8.1' });
     off();
     runtime.emit('kimi:update-status', { state: 'error' });
-    expect(onUpdateStatus.mock.calls).toEqual([[{ state: 'available', version: '1.8.0' }]]);
+    expect(onUpdateStatus.mock.calls).toEqual([[{ state: 'available', version: '1.8.1' }]]);
     expect(subscriptionTo(runtime, 'kimi:update-status').unlisten).toHaveBeenCalledTimes(1);
   });
 
@@ -1367,7 +1381,7 @@ describe('prismBridge', () => {
       serverOrigin: 'http://127.0.0.1:8045',
       serverToken: 'token-1',
       embeddedServer: true,
-      appVersion: '1.8.0',
+      appVersion: '1.8.1',
     };
     runtime.invoke.mockResolvedValueOnce(snapshot);
     await expect(bridge.getRuntimeConfig()).resolves.toEqual(snapshot);
@@ -1468,8 +1482,11 @@ describe('without a Tauri runtime', () => {
     { bridge: 'system', member: 'updateServerCredential', args: ['token'], fallback: undefined },
     { bridge: 'system', member: 'showOpenDialog', args: [{}], fallback: { canceled: true, filePaths: [] } },
     { bridge: 'system', member: 'showSaveDialog', args: [{}], fallback: { canceled: true, filePath: undefined } },
+    { bridge: 'system', member: 'whenServerReachable', args: [], fallback: undefined },
+    { bridge: 'system', member: 'saveFile', args: [{ defaultName: 'report.txt', bytes: new Uint8Array([1]) }], fallback: { saved: false } },
     { bridge: 'system', member: 'listOpenInApps', args: [], fallback: [] },
     { bridge: 'system', member: 'openInApp', args: ['vscode', 'C:/file.ts'], fallback: { ok: false, error: 'unavailable' } },
+    { bridge: 'system', member: 'openRemoteInApp', args: [{ appId: 'vscode', host: 'dev@box', path: '/srv/a.md' }], fallback: { ok: false, error: 'unavailable' } },
     { bridge: 'system', member: 'fetchProviderModels', args: [{ url: 'https://api.example.com', headers: {}, timeoutMs: 1000 }], fallback: null },
     { bridge: 'system', member: 'log', args: ['info', 'message'], fallback: undefined },
     { bridge: 'system', member: 'reportStartupMilestone', args: ['ui-ready'], fallback: undefined },
@@ -1491,10 +1508,11 @@ describe('without a Tauri runtime', () => {
       bridge: 'release',
       member: 'getPrPreviewState',
       args: [],
-      fallback: { available: false, hostVersion: '1.8.0', active: null, lastRollback: null, update: null },
+      fallback: { available: false, hostVersion: '1.8.1', active: null, lastRollback: null, update: null },
     },
-    { bridge: 'release', member: 'checkPrPreviewUpdate', args: [], fallback: { available: false, hostVersion: '1.8.0', active: null, lastRollback: null, update: null } },
+    { bridge: 'release', member: 'checkPrPreviewUpdate', args: [], fallback: { available: false, hostVersion: '1.8.1', active: null, lastRollback: null, update: null } },
     { bridge: 'release', member: 'startPrPreview', args: ['12'], fallback: { status: 'unavailable' } },
+    { bridge: 'release', member: 'openPrPreviewWindow', args: ['12'], fallback: { status: 'unavailable' } },
     { bridge: 'release', member: 'cancelPrPreviewDownload', args: [], fallback: undefined },
     { bridge: 'release', member: 'exitPrPreview', args: [], fallback: { status: 'unavailable' } },
     { bridge: 'release', member: 'dismissPrPreviewRollback', args: [], fallback: undefined },
@@ -1623,7 +1641,7 @@ describe('without a Tauri runtime', () => {
     { bridge: 'prism', member: 'getThemeConfig', args: [], fallback: themeConfig() },
     { bridge: 'prism', member: 'updateThemeConfig', args: [{ variant: 'nocturne', glassOpacity: 0.5 }], fallback: themeConfig({ variant: 'nocturne', glassOpacity: 0.5 }) },
     { bridge: 'prism', member: 'windowControl', args: ['minimize'], fallback: false },
-    { bridge: 'prism', member: 'getRuntimeConfig', args: [], fallback: { serverOrigin: null, serverToken: null, embeddedServer: true, appVersion: '1.8.0' } },
+    { bridge: 'prism', member: 'getRuntimeConfig', args: [], fallback: { serverOrigin: null, serverToken: null, embeddedServer: true, appVersion: '1.8.1' } },
   ] satisfies FallbackCase[])('$bridge.$member degrades to $fallback', async ({ bridge, member, args, fallback }) => {
     const target = (bridgeFor(bridge) as unknown as Record<string, unknown>)[member];
     const actual = typeof target === 'function' ? await (target as (...input: unknown[]) => unknown)(...args) : target;

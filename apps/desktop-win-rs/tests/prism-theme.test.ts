@@ -55,7 +55,7 @@ function createMockPrismExtension(
       serverOrigin: 'http://127.0.0.1:58627',
       serverToken: 'tok',
       embeddedServer: true,
-      appVersion: '1.8.0',
+      appVersion: '1.8.1',
     })),
     getDisableUpstreamTelemetry: vi.fn(async () => false),
     setDisableUpstreamTelemetry: vi.fn(async (disabled: boolean) => disabled),

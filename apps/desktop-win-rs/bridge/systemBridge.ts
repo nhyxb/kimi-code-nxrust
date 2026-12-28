@@ -83,10 +83,31 @@ export function createSystemBridge(): SystemBridge {
     updateServerCredential: async (token) => {
       await invokeTauri<void>('update_server_credential', { token }, undefined);
     },
+    whenServerReachable: async () => {},
     showOpenDialog: (opts) =>
       invokeTauri('show_open_dialog', { opts }, { canceled: true, filePaths: [] }),
     showSaveDialog: (opts) =>
       invokeTauri('show_save_dialog', { opts }, { canceled: true, filePath: undefined }),
+    saveFile: async (request) => {
+      if (
+        typeof request !== 'object' ||
+        request === null ||
+        typeof request.defaultName !== 'string' ||
+        request.defaultName.trim() === '' ||
+        !(request.bytes instanceof Uint8Array)
+      ) {
+        throw new Error('saveFile: invalid request');
+      }
+      return invokeTauri(
+        'save_file',
+        {
+          defaultName: request.defaultName,
+          bytes: Array.from(request.bytes),
+          mimeType: request.mimeType ?? null,
+        },
+        { saved: false },
+      );
+    },
     getPathForFile: (file) => {
       const candidate = file as File & { path?: unknown };
       return typeof candidate.path === 'string' && candidate.path !== '' ? candidate.path : null;
@@ -95,6 +116,18 @@ export function createSystemBridge(): SystemBridge {
       invokeTauri('list_open_in_apps_cmd', { filePath: filePath ?? null }, []),
     openInApp: (appId, path) =>
       invokeTauri('open_in_app_cmd', { appId, path }, { ok: false, error: 'unavailable' }),
+    openRemoteInApp: (request) =>
+      invokeTauri(
+        'open_remote_in_app',
+        {
+          appId: request.appId,
+          host: request.host,
+          path: request.path,
+          line: request.line ?? null,
+          isDirectory: request.isDirectory ?? null,
+        },
+        { ok: false, error: 'unavailable' },
+      ),
     setPreventSystemSleep: (mode) =>
       invokeTauri<PreventSleepState>('set_prevent_system_sleep', { mode }, DEFAULT_SLEEP_STATE),
     getPreventSystemSleep: () => invokeTauri<boolean>('get_prevent_system_sleep', undefined, false),

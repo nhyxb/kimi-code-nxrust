@@ -255,7 +255,7 @@ describe('the approval mode menu', () => {
     press(pill(), 'Enter');
     await settle();
     const options = screen.getAllByRole('menuitemradio');
-    expect(options.map((option) => option.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
+    expect(options.map((option) => option.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false', 'false']);
     screen.getByRole('menuitemradio', { name: containing(msg(label)) }).click();
     await menuClosed();
     expect(page.updateSession.mock.calls).toEqual([[page.sessionId, { permissionMode }]]);
@@ -266,7 +266,7 @@ describe('the approval mode menu', () => {
     for (const close of [() => { document.body.click(); }, () => { press(field(), 'Escape'); }, () => { pill().click(); }]) {
       pill().click();
       await settle();
-      expect(screen.getAllByRole('menuitemradio')).toHaveLength(3);
+      expect(screen.getAllByRole('menuitemradio')).toHaveLength(4);
       close();
       await menuClosed();
     }

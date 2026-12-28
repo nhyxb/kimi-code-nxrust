@@ -353,6 +353,243 @@ pub fn open_path_in_app(app_id: &str, target: &str) -> OpenInResult {
     }
 }
 
+const REMOTE_OPEN_SCHEMES: &[(&str, &str)] = &[
+    ("vscode", "vscode"),
+    ("vscode-insiders", "vscode-insiders"),
+    ("cursor", "cursor"),
+    ("zed", "zed"),
+];
+
+#[derive(Debug, PartialEq, Eq)]
+struct SshDestination {
+    user: Option<String>,
+    host_name: String,
+    port: Option<u16>,
+}
+
+#[derive(Serialize)]
+struct HexAuthority<'a> {
+    #[serde(rename = "hostName")]
+    host_name: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    user: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    port: Option<u16>,
+}
+
+fn encode_uri_component(input: &str) -> String {
+    let mut output = String::with_capacity(input.len());
+    for byte in input.bytes() {
+        match byte {
+            b'A'..=b'Z'
+            | b'a'..=b'z'
+            | b'0'..=b'9'
+            | b'-'
+            | b'_'
+            | b'.'
+            | b'!'
+            | b'~'
+            | b'*'
+            | b'\''
+            | b'('
+            | b')' => output.push(byte as char),
+            _ => output.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    output
+}
+
+fn has_control_char(value: &str) -> bool {
+    value
+        .chars()
+        .any(|ch| ch <= '\u{1f}' || ch == '\u{7f}')
+}
+
+fn is_ipv6_literal(value: &str) -> bool {
+    !value.is_empty()
+        && value
+            .chars()
+            .all(|ch| ch.is_ascii_hexdigit() || ch == '.' || ch == ':')
+}
+
+fn parse_port(digits: &str) -> Option<u16> {
+    if digits.is_empty() || !digits.chars().all(|ch| ch.is_ascii_digit()) {
+        return None;
+    }
+    let port = digits.parse::<u32>().ok()?;
+    if !(1..=65535).contains(&port) {
+        return None;
+    }
+    Some(port as u16)
+}
+
+fn parse_ssh_destination(host: &str) -> Option<SshDestination> {
+    let trimmed = host.trim();
+    let has_scheme = trimmed
+        .get(..6)
+        .map(|prefix| prefix.eq_ignore_ascii_case("ssh://"))
+        .unwrap_or(false);
+    let without_scheme = if has_scheme { &trimmed[6..] } else { trimmed };
+    let raw = if has_scheme && without_scheme.ends_with('/') {
+        &without_scheme[..without_scheme.len() - 1]
+    } else {
+        without_scheme
+    };
+    if raw.is_empty()
+        || raw.starts_with('-')
+        || raw
+            .chars()
+            .any(|ch| ch.is_whitespace() || ch == '/' || ch == '\\')
+    {
+        return None;
+    }
+    let at = raw.rfind('@');
+    if at == Some(0) {
+        return None;
+    }
+    let (user, host_port) = match at {
+        Some(index) => (Some(raw[..index].to_string()), &raw[index + 1..]),
+        None => (None, raw),
+    };
+    if host_port.is_empty() || host_port.starts_with('-') {
+        return None;
+    }
+
+    if host_port.contains('[') || host_port.contains(']') {
+        let inner_start = host_port.find('[')?;
+        if inner_start != 0 {
+            return None;
+        }
+        let inner_end = host_port.find(']')?;
+        let ipv6_host = &host_port[1..inner_end];
+        if !ipv6_host.contains(':') || !is_ipv6_literal(ipv6_host) {
+            return None;
+        }
+        let rest = &host_port[inner_end + 1..];
+        if rest.is_empty() {
+            return Some(SshDestination {
+                user,
+                host_name: ipv6_host.to_string(),
+                port: None,
+            });
+        }
+        let port_digits = rest.strip_prefix(':')?;
+        return Some(SshDestination {
+            user,
+            host_name: ipv6_host.to_string(),
+            port: Some(parse_port(port_digits)?),
+        });
+    }
+
+    let Some(first_colon) = host_port.find(':') else {
+        return Some(SshDestination {
+            user,
+            host_name: host_port.to_string(),
+            port: None,
+        });
+    };
+    if host_port[first_colon + 1..].contains(':') {
+        return is_ipv6_literal(host_port).then(|| SshDestination {
+            user,
+            host_name: host_port.to_string(),
+            port: None,
+        });
+    }
+    let host_name = &host_port[..first_colon];
+    let port_digits = &host_port[first_colon + 1..];
+    if host_name.is_empty() {
+        return None;
+    }
+    Some(SshDestination {
+        user,
+        host_name: host_name.to_string(),
+        port: Some(parse_port(port_digits)?),
+    })
+}
+
+pub fn build_remote_open_in_url(
+    app_id: &str,
+    host: &str,
+    path: &str,
+    line: Option<i64>,
+    is_directory: Option<bool>,
+) -> Result<String, String> {
+    let Some((_, scheme)) = REMOTE_OPEN_SCHEMES
+        .iter()
+        .find(|(id, _)| *id == app_id)
+    else {
+        return Err(format!("unsupported remote open-in app: {app_id}"));
+    };
+    if host.len() > 512 || has_control_char(host) {
+        return Err("invalid ssh destination".to_string());
+    }
+    let destination = parse_ssh_destination(host).ok_or_else(|| "invalid ssh destination".to_string())?;
+    if !path.starts_with('/') || has_control_char(path) {
+        return Err("invalid remote path".to_string());
+    }
+    if let Some(line_number) = line {
+        if line_number < 1 {
+            return Err("invalid line number".to_string());
+        }
+    }
+
+    let encoded_path = path
+        .split('/')
+        .map(encode_uri_component)
+        .collect::<Vec<_>>()
+        .join("/");
+    let user = destination.user.as_deref();
+    let host_name = destination.host_name.as_str();
+    let port = destination.port;
+    let is_ipv6 = host_name.contains(':');
+
+    if *scheme == "zed" {
+        let zed_host = if is_ipv6 {
+            format!("[{host_name}]")
+        } else {
+            encode_uri_component(host_name)
+        };
+        let user_prefix = user
+            .map(|value| format!("{}@", encode_uri_component(value)))
+            .unwrap_or_default();
+        let port_suffix = port.map(|value| format!(":{value}")).unwrap_or_default();
+        return Ok(format!(
+            "zed://ssh/{user_prefix}{zed_host}{port_suffix}{encoded_path}"
+        ));
+    }
+
+    let use_hex_authority = port.is_some()
+        || is_ipv6
+        || host_name.contains('+')
+        || user.map(|value| value.contains('+')).unwrap_or(false);
+    let authority = if use_hex_authority {
+        let serialized = serde_json::to_string(&HexAuthority {
+            host_name,
+            user,
+            port,
+        })
+        .map_err(|error| error.to_string())?;
+        serialized
+            .bytes()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>()
+    } else {
+        match user {
+            Some(value) => format!("{value}@{host_name}"),
+            None => host_name.to_string(),
+        }
+    };
+    let suffix = if is_directory == Some(true) {
+        "?windowId=_blank".to_string()
+    } else {
+        format!(":{}:1", line.unwrap_or(1))
+    };
+    Ok(format!(
+        "{scheme}://vscode-remote/ssh-remote+{}{encoded_path}{suffix}",
+        encode_uri_component(&authority)
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -371,5 +608,120 @@ mod tests {
     fn always_includes_explorer_in_catalog() {
         let apps = list_open_in_apps(None);
         assert!(apps.iter().any(|a| a.id == "explorer"));
+    }
+
+    fn hex_text(value: &str) -> String {
+        value.bytes().map(|byte| format!("{byte:02x}")).collect()
+    }
+
+    #[test]
+    fn builds_remote_open_in_urls_like_the_desktop_bridge() {
+        assert_eq!(
+            build_remote_open_in_url(
+                "vscode",
+                "sample-remote-box",
+                "/srv/sample-notes-app/notes.md",
+                None,
+                None,
+            )
+            .unwrap(),
+            "vscode://vscode-remote/ssh-remote+sample-remote-box/srv/sample-notes-app/notes.md:1:1"
+        );
+        assert_eq!(
+            build_remote_open_in_url(
+                "vscode-insiders",
+                "alice@dev.example.com",
+                "/srv/notes.md",
+                Some(12),
+                None,
+            )
+            .unwrap(),
+            "vscode-insiders://vscode-remote/ssh-remote+alice%40dev.example.com/srv/notes.md:12:1"
+        );
+        assert_eq!(
+            build_remote_open_in_url(
+                "cursor",
+                "  ssh://alice@example.com/  ",
+                "/home/alice/示例 目录/季度 规划 notes.md",
+                None,
+                None,
+            )
+            .unwrap(),
+            "cursor://vscode-remote/ssh-remote+alice%40example.com/home/alice/%E7%A4%BA%E4%BE%8B%20%E7%9B%AE%E5%BD%95/%E5%AD%A3%E5%BA%A6%20%E8%A7%84%E5%88%92%20notes.md:1:1"
+        );
+        let authority = hex_text(r#"{"hostName":"example.com","user":"alice","port":2222}"#);
+        assert_eq!(
+            build_remote_open_in_url(
+                "vscode",
+                "ssh://alice@example.com:2222",
+                "/srv/a.md",
+                Some(5),
+                None,
+            )
+            .unwrap(),
+            format!("vscode://vscode-remote/ssh-remote+{authority}/srv/a.md:5:1")
+        );
+        assert_eq!(
+            build_remote_open_in_url(
+                "zed",
+                "ssh://alice@dev.example.com:2222/",
+                "/work/project/a b.ts",
+                None,
+                None,
+            )
+            .unwrap(),
+            "zed://ssh/alice@dev.example.com:2222/work/project/a%20b.ts"
+        );
+        assert_eq!(
+            build_remote_open_in_url(
+                "zed",
+                "alice@2001:db8::1",
+                "/srv/a.md",
+                None,
+                None,
+            )
+            .unwrap(),
+            "zed://ssh/alice@[2001:db8::1]/srv/a.md"
+        );
+        assert_eq!(
+            build_remote_open_in_url(
+                "vscode",
+                "alice@dev.example.com",
+                "/srv/sample-notes-app",
+                None,
+                Some(true),
+            )
+            .unwrap(),
+            "vscode://vscode-remote/ssh-remote+alice%40dev.example.com/srv/sample-notes-app?windowId=_blank"
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_remote_open_in_inputs() {
+        for (app_id, host, path, line) in [
+            ("finder", "sol", "/work/a.md", None),
+            ("vscode", "   ", "/work/a.md", None),
+            ("vscode", "ssh://-oProxyCommand=evil", "/work/a.md", None),
+            ("vscode", "alice@dev\nbox", "/work/a.md", None),
+            ("vscode", "ssh://example.com:70000", "/work/a.md", None),
+            ("vscode", "sol", "notes.md", None),
+            ("vscode", "sol", "C:\\work\\a.md", None),
+            ("vscode", "sol", "/work/a\0b.md", None),
+            ("vscode", "sol", "/work/a.md", Some(0)),
+        ] {
+            assert!(
+                build_remote_open_in_url(app_id, host, path, line, None).is_err(),
+                "expected rejection for {app_id} {host} {path} {line:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn sanitizes_save_file_names() {
+        assert_eq!(
+            crate::commands::sanitize_save_file_name("../unsafe/report.png"),
+            "report.png"
+        );
+        assert_eq!(crate::commands::sanitize_save_file_name(".."), "download");
     }
 }

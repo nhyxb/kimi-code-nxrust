@@ -13,7 +13,9 @@ use crate::terminal::{
 use crate::theme_config::{PrismThemeConfig, PrismThemePatch, BUILTIN_THEME_PACK_ID};
 use crate::theme_packs::{ThemePackBundle, ThemePackManager, ThemePackSummary};
 use crate::win32::dwm::apply_window_appearance;
-use crate::win32::open_in::{list_open_in_apps, open_path_in_app, OpenInApp, OpenInResult};
+use crate::win32::open_in::{
+    build_remote_open_in_url, list_open_in_apps, open_path_in_app, OpenInApp, OpenInResult,
+};
 use crate::win32::power::{PowerController, PreventSleepState, SleepPreventionMode};
 use crate::win32::taskbar::flash_window_taskbar;
 use crate::win32::window_enum::{
@@ -831,6 +833,89 @@ pub fn list_open_in_apps_cmd(file_path: Option<String>) -> Vec<OpenInApp> {
 #[tauri::command]
 pub fn open_in_app_cmd(app_id: String, path: String) -> OpenInResult {
     open_path_in_app(&app_id, &path)
+}
+
+pub(crate) fn sanitize_save_file_name(raw: &str) -> String {
+    let normalized = raw.trim().replace('\\', "/");
+    let base = normalized.rsplit('/').next().unwrap_or("");
+    let cleaned: String = base
+        .chars()
+        .filter(|ch| !(*ch <= '\u{1f}' || *ch == '\u{7f}'))
+        .collect();
+    if cleaned.is_empty() || cleaned == "." || cleaned == ".." {
+        "download".to_string()
+    } else {
+        cleaned
+    }
+}
+
+#[tauri::command]
+pub async fn save_file(
+    app: AppHandle,
+    default_name: String,
+    bytes: Vec<u8>,
+    mime_type: Option<String>,
+) -> Result<Value, String> {
+    let _ = mime_type;
+    if bytes.len() > 50 * 1024 * 1024 {
+        return Err("file exceeds 50 MB limit".to_string());
+    }
+    let file_name = sanitize_save_file_name(&default_name);
+    let mut builder = app.dialog().file();
+    builder = builder.set_file_name(&file_name);
+    if let Some(ext) = std::path::Path::new(&file_name)
+        .extension()
+        .and_then(|value| value.to_str())
+        .map(|value| value.to_ascii_lowercase())
+    {
+        if (1..=16).contains(&ext.len()) && ext.chars().all(|ch| ch.is_ascii_alphanumeric()) {
+            builder = builder.add_filter(ext.to_uppercase(), &[ext.as_str()]);
+        }
+    }
+    builder = builder.add_filter("All Files", &["*"]);
+    let (tx, rx) = tokio::sync::oneshot::channel::<Option<String>>();
+    builder.save_file(move |file| {
+        let out = file
+            .and_then(|path| path.into_path().ok())
+            .map(|path| path.to_string_lossy().into_owned());
+        let _ = tx.send(out);
+    });
+    let Some(target) = rx.await.ok().flatten() else {
+        return Ok(json!({ "saved": false }));
+    };
+    std::fs::write(&target, &bytes).map_err(|error| error.to_string())?;
+    let saved_name = std::path::Path::new(&target)
+        .file_name()
+        .and_then(|value| value.to_str())
+        .map(|value| value.to_string())
+        .unwrap_or(file_name);
+    Ok(json!({ "saved": true, "fileName": saved_name }))
+}
+
+#[tauri::command]
+pub fn open_remote_in_app(
+    app_id: String,
+    host: String,
+    path: String,
+    line: Option<i64>,
+    is_directory: Option<bool>,
+) -> OpenInResult {
+    match build_remote_open_in_url(&app_id, &host, &path, line, is_directory) {
+        Err(error) => OpenInResult {
+            ok: false,
+            error: Some(error),
+        },
+        Ok(url) => match tauri_plugin_opener::open_url(&url, None::<&str>) {
+            Ok(()) => OpenInResult {
+                ok: true,
+                error: None,
+            },
+            Err(error) => OpenInResult {
+                ok: false,
+                error: Some(error.to_string()),
+            },
+        },
+    }
 }
 
 #[tauri::command]

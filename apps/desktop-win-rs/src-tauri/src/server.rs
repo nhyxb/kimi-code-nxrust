@@ -149,10 +149,27 @@ pub fn resolve_sidecar_script(resource_dir: Option<&Path>) -> Option<PathBuf> {
     cwd_candidates.into_iter().find(|p| p.is_file())
 }
 
+fn resolve_bundled_node_in(dir: &Path) -> Option<PathBuf> {
+    [
+        dir.join("node.exe"),
+        dir.join("node").join("node.exe"),
+        dir.join("sidecar").join("node.exe"),
+    ]
+    .into_iter()
+    .find(|candidate| candidate.is_file())
+}
+
 fn resolve_node_executable() -> String {
     if let Ok(explicit) = std::env::var("KIMI_NODE_BIN") {
         if !explicit.trim().is_empty() {
             return explicit;
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            if let Some(bundled) = resolve_bundled_node_in(dir) {
+                return bundled.to_string_lossy().into_owned();
+            }
         }
     }
     "node".to_string()
@@ -328,5 +345,14 @@ mod tests {
         let b = generate_launch_secret();
         assert!(a.len() >= 40);
         assert_ne!(a, b);
+    }
+
+    #[test]
+    fn prefers_a_bundled_node_next_to_the_executable() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        assert_eq!(resolve_bundled_node_in(dir.path()), None);
+        let node = dir.path().join("node.exe");
+        std::fs::write(&node, b"stub").expect("write node stub");
+        assert_eq!(resolve_bundled_node_in(dir.path()), Some(node));
     }
 }

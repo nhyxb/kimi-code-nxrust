@@ -133,7 +133,7 @@ export const DEFAULT_BUILTIN_PACK_SUMMARY: ThemePackSummary = {
   id: BUILTIN_THEME_PACK_ID,
   name: 'Prism Sonata · 棱镜奏鸣曲',
   author: 'Kimi Code WinRS',
-  version: '1.8.0',
+  version: '1.8.1',
   description: '午夜星蓝与月光瓷白双乐章、三棱镜光谱折射、钢琴键与 Kimi 娘五态陪伴主题包',
   source: 'builtin',
   dirPath: null,
@@ -149,7 +149,7 @@ export const DEFAULT_BUILTIN_PACK_BUNDLE: ThemePackBundle = {
   tokens: { dark: {}, light: {} },
   assets: {},
   defaults: null,
-  revision: 'builtin-1.8.0',
+  revision: 'builtin-1.8.1',
 };
 
 export function createPrismBridge(): PrismDesktopExtension {
@@ -202,7 +202,7 @@ export function createPrismBridge(): PrismDesktopExtension {
         serverOrigin: null,
         serverToken: null,
         embeddedServer: true,
-        appVersion: '1.8.0',
+        appVersion: '1.8.1',
       }),
     getDisableUpstreamTelemetry: () =>
       invokeTauri<boolean>('get_disable_upstream_telemetry', undefined, false),

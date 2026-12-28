@@ -1,19 +1,33 @@
 # 上游同步指南 (`UPSTREAM_SYNC.md`)
 
-本重构版以 `apps/desktop-win-rs/` 为主体隔离新增与定制代码，**当前已同步上游 `1.8.0`，169 个 `window.kimiDesktop` IPC 桥成员全部对齐**。为补齐上游尚未提供的跨端能力，另有一小组**刻意跨包增强**，集中列在下方清单中；未来合并上游时按项保留即可，其余上游代码可放心跟随。
+本重构版以 `apps/desktop-win-rs/` 为主体隔离新增与定制代码，**当前已同步上游 `1.8.1`（合并 `upstream/main`，包含 1.8.1 发布及后续主干更新），173 个 `window.kimiDesktop` IPC 桥成员全部对齐**。为补齐上游尚未提供的跨端能力，另有一小组**刻意跨包增强**，集中列在下方清单中；未来合并上游时按项保留即可，其余上游代码可放心跟随。
 
 ## 当前同步基线
 
 | Bridge | 上游成员 | WinRS 对齐 |
 | --- | ---: | ---: |
 | `windowBridge` | 31 | 31/31 |
-| `releaseBridge` | 22 | 22/22 |
-| `systemBridge` | 33 | 33/33 |
+| `releaseBridge` | 23 | 23/23 |
+| `systemBridge` | 36 | 36/36 |
 | `browserBridge` | 83 | 83/83 |
-| **合计** | **169** | **169/169** |
+| **合计** | **173** | **173/173** |
 
-- 版本：`apps/desktop/package.json` 与 `src-tauri/tauri.conf.json` 均为 `1.8.0`。
-- 守门：`node apps/desktop-win-rs/winrs.mjs sync:check` 输出 `ALL CLEAR (169 upstream IPC bridge members verified)`。
+- 版本：`apps/desktop/package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`apps/desktop-win-rs/package.json` 均为 `1.8.1`。
+- 守门：`node apps/desktop-win-rs/winrs.mjs sync:check` 输出 `ALL CLEAR (173 upstream IPC bridge members verified)`。
+- 上游包版本：`kimi-code-desktop@1.8.1`、`@moonshot-ai/agent-core-v2@0.10.1`、`@moonshot-ai/kap-server@0.7.0`、`@moonshot-ai/kimi-code@2.11.1`。
+
+## 1.8.1 同步记录（2026-12-28）
+
+- 合并提交 `1d5c565ce1` 同步上游 `upstream/main`（`3997cc0b35`，含 `kimi-code-desktop@1.8.1` 发布与后续 400+ 项主干更新）。
+- 新增上游 IPC 成员均已实现并登记到 WinRS 桥：
+  - `releaseBridge.openPrPreviewWindow`（WinRS 无 Electron PR Preview，返回 `unavailable` 与既有 `startPrPreview` 一致）；
+  - `systemBridge.whenServerReachable`（WinRS 在加载渲染页前已等待 Sidecar 就绪，直接 resolve）；
+  - `systemBridge.saveFile` + Rust `save_file`（另存为对话框，50 MB 上限，文件名清洗，返回 `{ saved, fileName }`）；
+  - `systemBridge.openRemoteInApp` + Rust `open_remote_in_app`（按上游规则构造 VS Code / Insiders / Cursor / Zed 远程 URL 并通过系统协议处理器打开）。
+- 上游渲染层重构（设置对话框拆分 `panels/*`、Composer 工具栏提取 `ComposerToolbar.vue`）后，本 Fork 的「帮我审批」「关闭上游遥测」增强已移植到 `AgentPanel.vue`、`GeneralPanel.vue`、`LabPanel.vue` 与 `ComposerToolbar.vue`。
+- 上游将 REST 协议 schema 迁入 `@moonshot-ai/agent-core-v2/protocol`：`kap-server` 转为 re-export，`auto_review` 字段与 WSL schema 继续在协议层保留；上游把桌面遥测接入引擎抽象后，遥测热关闭逻辑移植到 `apps/desktop/src/engine/telemetry.ts`。
+- 新增 `tools/package-release.mjs`（`winrs.mjs package` / `package:bundle`）：只下载一次 Node.js（`dist/.cache/node/` 缓存）并把 `node.exe` 直接放进 ZIP 根目录；`server.rs` 优先使用 EXE 同目录的 `node.exe`，用户解压即用。
+- 契约与测试基线更新：`kap-server/test/apiSurface.test.ts` digest `90765518…`、`app-boundaries.json`、`engine-deep-imports.json`、KAP 操作账本新增 `GET /api/v1/hosts:wsl-distros`（`K193`）。
 
 ## 为什么更新极其轻松
 
@@ -33,23 +47,23 @@
 - `src/features/autoReview/autoReviewConfig.ts`、`configSection.ts`：新增 `inheritCurrentModel` 与 `model` 配置，默认继承当前会话模型。
 - `autoReviewGate.ts`、`review.ts`、`reviewService.ts`、`sessionReviewService.ts`：复核请求按配置解析模型；会话级复核复用同一继承逻辑，并允许单独指定审批模型。
 - `test/features/autoReview/autoReview.test.ts`：覆盖继承与显式模型两条路径。
-- 关联：`packages/kap-server/src/protocol/rest-config.ts`、`src/routes/config.ts` 让 `auto_review` 可通过 REST 读取与局部合并更新。
+- 关联：`packages/agent-core-v2/src/kap/protocol/rest-config.ts`（1.8.1 起协议 schema 迁入上游包，Fork 在此保留 `auto_review` 字段，`packages/kap-server/src/protocol/rest-config.ts` 仅做 re-export）、`src/routes/config.ts` 让 `auto_review` 可通过 REST 读取与局部合并更新。
 
 ### 2. `kap-server`：WSL 主机桥与遥测热关闭
 
-- **WSL 主机桥**：`src/services/hosts/wslDistros.ts`（新增）、`src/services/hosts/sshKapBridge.ts`、`src/routes/hosts.ts`、`src/protocol/rest-hosts.ts` 提供 `wsl://` 目标解析、`wsl --list --verbose` 发行版枚举（兼容 UTF-16LE）、`wsl.exe` 传输以及 WSL 内 `kimi` 可执行文件自动发现；`test/wslHosts.test.ts`（新增）覆盖解析与失败分类。
+- **WSL 主机桥**：`src/services/hosts/wslDistros.ts`（新增）、`src/services/hosts/sshKapBridge.ts`（保留 WSL 传输并合并上游 `sshMultiplexArgs` / `withOutdatedVersion`）、`src/routes/hosts.ts`、`src/protocol/rest-hosts.ts`（re-export 上游 schema 并追加 WSL schema）提供 `wsl://` 目标解析、`wsl --list --verbose` 发行版枚举（兼容 UTF-16LE）、`wsl.exe` 传输以及 WSL 内 `kimi` 可执行文件自动发现；`test/wslHosts.test.ts`（新增）覆盖解析与失败分类。
 - **遥测热关闭**：`src/services/telemetry.ts` 增加 `KIMI_WINRS_INITIAL_DISABLE_TELEMETRY` 初始标记与配置订阅，运行中关闭 `telemetry` 即可立即解绑 CloudAppender、停止周期上报；`test/telemetry.test.ts` 覆盖热关闭路径。
 
 ### 3. 桌面渲染层：设置 / Composer / 主机 / WS 镜像
 
-- `components/settings/SettingsDialog.vue`：新增「帮我审批」开关与审批模型选择（`inherit` 或指定模型），以及「关闭上游遥测」即时开关。
-- `features/composer/Composer.vue`：权限选择器新增 `approve-for-me` 选项，选择时切换到 `yolo` 并启用 `autoReview`，切换离开时同步关闭。
+- 设置（1.8.1 上游已拆分面板）：`features/settings/panels/AgentPanel.vue` 提供「帮我审批」开关与审批模型选择（`inherit` 或指定模型）；`GeneralPanel.vue` 提供「关闭上游遥测」即时开关；`LabPanel.vue` 让实验性 `auto_review` 与 `autoReview.enabled` 配置联动；`components/settings/SettingsDialog.vue` 仅负责向面板传递 `configSaving` 与 `updateConfig`。
+- `features/composer/ComposerToolbar.vue`（1.8.1 起从 `Composer.vue` 提取）：权限选择器新增 `approve-for-me` 选项，选择时切换到 `yolo` 并启用 `autoReview`，切换离开时同步关闭。
 - `features/settings/HostsPanel.vue`：新增「连接 WSL」页签，自动加载并列出本机 WSL 发行版，一键写入 `wsl://<distro>`。
 - `client/stores/config.ts`、`client/stores/hosts.ts`、`client/testing/fakeKimiWebApi.ts`：`autoReview` 配置与 WSL 列表 / 主机路由的渲染层状态与测试替身。
 - `core/api/daemon/client.ts`、`mappers.ts`、`ws.ts`、`hostRouting.ts`、`types.ts`：`autoReview`、WSL 主机与 `wsl://` 路由的协议映射及 WS 镜像。
 - `i18n/locales/{en,zh}/settings.ts`、`i18n/locales/{en,zh}/status.ts`：新增文案。
-- `main/diagnostics/telemetry.ts`、`lib/track.ts`：Electron 主进程与渲染层响应遥测关闭，运行中立即停止上报。
-- `tests/renderer/core/mappers.test.ts`：对应契约测试。
+- `engine/telemetry.ts`、`main/diagnostics/telemetry.ts`、`lib/track.ts`：1.8.1 起桌面遥测由引擎抽象承载，热关闭逻辑在 `engine/telemetry.ts` 中解绑 appender 并丢弃后续事件；渲染层继续响应 `setTelemetryDisabled()`。
+- `tests/renderer/core/mappers.test.ts`、`tests/renderer/features/composerToolbar.test.ts`：对应契约测试。
 
 ### 4. CLI：`--approve-for-me`
 
@@ -78,6 +92,9 @@ node apps/desktop-win-rs/winrs.mjs check:all
 # 6. 重新打包 Sidecar、Renderer 与 Windows 原生程序
 node apps/desktop-win-rs/winrs.mjs build
 node apps/desktop-win-rs/winrs.mjs build:rust
+
+# 7. 生成带内置 node.exe 的便携 ZIP（Node.js 仅首次下载并缓存）
+node apps/desktop-win-rs/winrs.mjs package
 ```
 
 ## 当 `sync:check` 报告上游新增 IPC 方法时
@@ -96,4 +113,4 @@ node apps/desktop-win-rs/winrs.mjs build:rust
 
 ## 当上游升级桌面版本号时
 
-`sync:check` 会提示 `apps/desktop/package.json` 与 `src-tauri/tauri.conf.json` 版本号差异；同步更新 `src-tauri/tauri.conf.json` 与 `src-tauri/Cargo.toml` 的 `version` 字段即可。
+`sync:check` 会提示 `apps/desktop/package.json` 与 `src-tauri/tauri.conf.json` 版本号差异；同步更新 `src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`apps/desktop-win-rs/package.json`、`sidecar/kap-host.ts` 默认版本、`bridge/prismBridge.ts` 默认版本与 `theme/packs/prism-sonata/manifest.json` 即可。

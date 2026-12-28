@@ -1,6 +1,6 @@
 [package]
 name = "kimi-code-win-rs"
-version = "1.8.0"
+version = "1.8.1"
 description = "Kimi Code Desktop (Windows Rust Refactor with Prism Sonata Theme)"
 authors = ["Kimi Code Contributors"]
 edition = "2021"

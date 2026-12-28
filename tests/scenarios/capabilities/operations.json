@@ -64,6 +64,7 @@
     "POST /api/v1/hosts:connect": { "kind": "host", "domain": "hosts" },
     "POST /api/v1/hosts:copy-providers": { "kind": "host", "domain": "hosts" },
     "GET /api/v1/hosts:ssh-hosts": { "kind": "host", "domain": "hosts" },
+    "GET /api/v1/hosts:wsl-distros": { "kind": "host", "domain": "hosts" },
     "POST /api/v1/hosts:test": { "kind": "host", "domain": "hosts" },
     "GET /api/v1/kap.md": { "kind": "network", "domain": "server" },
     "GET /api/v1/mcp/auth-statuses": { "kind": "product", "domain": "extensions", "status": "route" },

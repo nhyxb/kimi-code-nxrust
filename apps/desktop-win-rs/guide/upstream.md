@@ -1,6 +1,6 @@
 # 上游同步机制
 
-nxrust 由维护者合并 `MoonshotAI/kimi-code` 的更新。同步脚本只报告差异，不会自动合并代码，也不会升级已安装的客户端。桌面用户可在 [WinRS 发行页](https://github.com/nhyxb/kimi-code-nxrust/releases)查看可用版本。
+nxrust 由维护者合并 `MoonshotAI/kimi-code` 的更新。当前同步基线为上游 `1.8.1`，`window.kimiDesktop` 的 173 个 IPC 成员全部对齐；同步脚本只报告差异，不会自动合并代码，也不会升级已安装的客户端。桌面用户可在 [WinRS 发行页](https://github.com/nhyxb/kimi-code-nxrust/releases)查看可用版本。
 
 ## 为什么要单独检查桌面接口
 

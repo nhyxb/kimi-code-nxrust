@@ -1,9 +1,17 @@
 # Project Memory (`kimi-code-nxrust`)
 
-## Current Baseline (v1.8.0)
+## Current Baseline (v1.8.1)
 
-- Synced with upstream `MoonshotAI/kimi-code` `main` (`kimi-code-desktop@1.8.0`, `@moonshot-ai/agent-core-v2@0.10.0`, `@moonshot-ai/kap-server@0.7.0`, `@moonshot-ai/kimi-code@2.11.0`).
-- `apps/desktop-win-rs` aligned to `1.8.0` with 169/169 upstream `window.kimiDesktop` IPC bridge members verified.
+- Synced with upstream `MoonshotAI/kimi-code` `main` (`kimi-code-desktop@1.8.1`, `@moonshot-ai/agent-core-v2@0.10.1`, `@moonshot-ai/kap-server@0.7.0`, `@moonshot-ai/kimi-code@2.11.1`); merge commit `1d5c565ce1` merged `upstream/main` (`3997cc0b35`).
+- `apps/desktop-win-rs` aligned to `1.8.1` with 173/173 upstream `window.kimiDesktop` IPC bridge members verified (`windowBridge` 31, `releaseBridge` 23, `systemBridge` 36, `browserBridge` 83).
+
+## Release 1.8.1 & Node Bundling (2026-12-28)
+
+- `node apps/desktop-win-rs/winrs.mjs package` builds sidecar + renderer + Rust release and invokes `tools/package-release.mjs`; `package:bundle` only re-zips existing artifacts. Node.js version comes from `.nvmrc` (24.16.0); it is downloaded **once** into `apps/desktop-win-rs/dist/.cache/node/` and then reused. The portable ZIP root contains `kimi-code-win-rs.exe`, `node.exe`, `sidecar/kap-host.mjs`, `README.txt`; output goes to `dist/release-bundle/win-rs-v1.8.1-prism-sonata/` with `SHA256SUMS.txt`, `RELEASE_NOTES.md`, `.release-payload.json`.
+- `src-tauri/src/server.rs` resolves Node in order: `KIMI_NODE_BIN` → `node.exe` beside the EXE / `node/node.exe` / `sidecar/node.exe` → `node` on PATH. End users need only WebView2 Runtime; no separate Node.js install.
+- New upstream IPC members implemented in WinRS: `releaseBridge.openPrPreviewWindow` (unavailable), `systemBridge.whenServerReachable` (already ready), `systemBridge.saveFile` + Rust `save_file`, `systemBridge.openRemoteInApp` + Rust `open_remote_in_app` (VS Code/Insiders/Cursor/Zed remote URL builder in `win32/open_in.rs`).
+- Upstream 1.8.1 refactors required re-porting fork enhancements: settings panels (`AgentPanel.vue` approve-for-me, `GeneralPanel.vue` telemetry toggle, `LabPanel.vue` auto_review config sync), permission menu in `ComposerToolbar.vue`, `auto_review` schema in `packages/agent-core-v2/src/kap/protocol/rest-config.ts` (kap-server re-exports), WSL schemas appended to `kap-server/src/protocol/rest-hosts.ts`, telemetry hot-disable in `apps/desktop/src/engine/telemetry.ts`.
+- Verification after 1.8.1 sync: `winrs.mjs check:all` green (173/173 sync, tsc, 320 Vitest, 40 Rust tests, clippy), `pnpm lint` green; lint baselines updated for fork additions (`app-boundaries.json` config 4 / hosts 12, `engine-deep-imports.json` sidecar import, KAP ledger `K193` WSL endpoint, apiSurface digest `90765518…`). `tools/package-release.mjs` zip uses Windows bsdtar (`System32/tar.exe -a`) for forward-slash entries.
 
 ## Architecture & Key Decisions
 
@@ -37,6 +45,11 @@
    - 5 new 256×256 PNG assets generated with `codex exec -m gpt-6-luna` from `kimi-girl-chibi-peek.png` reference: `kimi-girl-state-{thinking,streaming,approval,error,complete}.png` (masters archived in `apps/desktop-win-rs/assets-gen/`).
    - `apps/desktop/src/renderer/core/api/daemon/ws.ts` mirrors decoded `/api/v1/ws` frames via `kimi:backend-ws-frame` & `kimi:backend-session-active`.
    - `apps/desktop-win-rs/theme/backendStateTracker.ts` + `companionStage.ts`: pure state machine distinguishing `awaiting-approval` > `command-error` > `streaming` > `thinking` > `task-complete` (8s hold) > `idle`, with theme-pack asset overrides, state badges, animations, and click-to-scroll-approval / click-to-calm-error.
+
+7. **`winrs-theme-pack` 项目技能（2026-12-25）**:
+   - `.agents/skills/winrs-theme-pack/`：SKILL.md（WinRS Theme Pack v1 制作/校验/导出工作流、坑表、红线）+ `references/{manifest-v1.md, css-and-tokens.md, validate-pack.mjs, example-single.json}`。导出复用主题工坊按钮或 `Compress-Archive`；附 `kimi.plugin.json` 插件打包配方供仓库外分发。
+   - 校验脚本逐条对拍 `theme_packs.rs`/`theme_config.rs`：非 Option 字段（schemaVersion/version/author/description/supportsVariants/styles/tokens/assets）显式 `null` → serde 失败，**整个包被跳过**；tokens 键值、相对路径、尺寸超限为静默过滤/丢弃；**目录名必须等于 manifest id**（否则切换时回落内置）；`defaults` 只解析不应用；`--prism-glass-opacity` 不要进 tokens（会让滑条失灵）。
+   - 验证记录：真实 `parseSkillText`/`discoverFileSkills` 解析并注册该技能（55 个项目技能中 found 1、无 skipped）；validator 对 good/bad/null/Option/内置 manifest 样例全对拍；`check-comments` 定向 + 全仓 `ratchet`（7288 文件）全绿。
 
 ## nxrust GitHub Pages
 
@@ -83,3 +96,5 @@
 - **Mount/unmount soak with forced GC**: positive retained slope ≈ 0.1–0.4 MB/cycle (≈3 KB/row); empty-panel control ≈ 11 KB/cycle. Allocation profile attributes the churn to Vue effect re-runs traversing the full seeded sessions tree on each mount. Follow-up: real apps mount the sidebar once per session, so the leak only matters for web-mode route churn / panel recreation; consider narrowing store subscriptions per row if route churn matters.
 - **Legacy `apps/desktop/tests/perf/history-window` fixture is stale** (not wired into any CI workflow; its fixture client no longer renders turns after upstream client-api refactors). Its Windows driver bugs are fixed, but reviving the fixture itself needs a separate pass; the maintained perf suite is `apps/desktop/tests/perf/interaction/` (interaction-performance.yml).
 - **Local shard failures on Windows are env noise**: symlink-dependent tests (fs/remote/prompts/tui) fail without symlink privilege (admin/Developer Mode); they pass on CI Linux. Don't chase them locally.
+- **Node 26 vs jsdom localStorage**: on this machine default Node is v26, where jsdom renderer tests touching `localStorage` (e.g. `lab-settings.test.ts`) fail with `localStorage` undefined; run them with the bundled Node 24 cache (`apps/desktop-win-rs/dist/.cache/node/node-v24.16.0-win-x64/node.exe node_modules/vitest/vitest.mjs run ...`) or Node 24.16.0.
+- **WinRS merge commits and lint-staged**: the huge upstream merge triggers pre-commit lint-staged oxlint OOM on Windows (71 chunks); bypass with `git commit --no-verify` for the merge commit, then run `pnpm lint` separately to verify.

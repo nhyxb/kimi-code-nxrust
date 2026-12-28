@@ -23,3 +23,7 @@
 修改已安装包中的 CSS 或图片并保存。WinRS 约每 900 毫秒检查一次文件变化。没有看到更新时，确认改的是当前包，再点 **重载**。
 
 如果导入包用了 `prism-sonata` 这个 ID，**还原内置** 会删除用户覆写。先导出想保留的修改。字段、图片格式和大小限制见[主题包规范](https://github.com/nhyxb/kimi-code-nxrust/blob/main/apps/desktop-win-rs/THEME_PACKS.md)。
+
+## 让 AI 帮你做主题包
+
+在这个仓库里用 Kimi Code CLI 时，项目技能 `winrs-theme-pack`（[`.agents/skills/winrs-theme-pack/`](https://github.com/nhyxb/kimi-code-nxrust/tree/main/.agents/skills/winrs-theme-pack)）可以驱动完整流程：生成 `manifest.json`、tokens 与 CSS，用自带校验脚本对照加载器规则体检，再走上面的导入、热重载与导出步骤。输入 `/skill:winrs-theme-pack`，或直接描述想要的主题。仓库外的用户可按技能文档里的 `kimi.plugin.json` 配方把它打包成插件安装。

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "sakura-dusk",
+  "name": "Sakura Dusk · 暮樱",
+  "author": "winrs-theme-pack skill",
+  "version": "1.0.0",
+  "description": "单文件轻量示例：仅用 tokens 与 inlineCss 把强调色系换成樱粉",
+  "dwmBorder": {
+    "dark": [210, 128, 176],
+    "light": [232, 168, 200]
+  },
+  "tokens": {
+    "dark": {
+      "--color-accent": "#f39cc3",
+      "--color-accent-hover": "#f7b1d3",
+      "--color-accent-soft": "rgba(243, 156, 195, 0.16)",
+      "--color-accent-bd": "rgba(243, 156, 195, 0.38)",
+      "--color-link": "#f7a8cc",
+      "--color-link-hover": "#ffc2dd",
+      "--p-selection": "rgba(243, 156, 195, 0.26)",
+      "--color-code-selection": "rgba(243, 156, 195, 0.3)",
+      "--p-focus-ring": "0 0 0 2px rgba(243, 156, 195, 0.42)"
+    },
+    "light": {
+      "--color-accent": "#c84b84",
+      "--color-accent-hover": "#a83a70",
+      "--color-accent-soft": "rgba(200, 75, 132, 0.1)",
+      "--color-accent-bd": "rgba(200, 75, 132, 0.28)",
+      "--color-link": "#b0407a",
+      "--color-link-hover": "#8f315f",
+      "--p-selection": "rgba(200, 75, 132, 0.18)",
+      "--color-code-selection": "rgba(200, 75, 132, 0.22)",
+      "--p-focus-ring": "0 0 0 2px rgba(200, 75, 132, 0.34)"
+    }
+  },
+  "inlineCss": "html[data-prism-theme=\"nocturne\"] .u-bub, html[data-prism-theme=\"moonlight\"] .u-bub { border: 1px solid var(--color-accent-bd); }"
+}

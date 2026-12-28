@@ -3,7 +3,7 @@ import { invokeTauri, listenTauriEvent } from './tauriRuntime';
 
 const EMPTY_PR_PREVIEW = {
   available: false,
-  hostVersion: '1.8.0',
+  hostVersion: '1.8.1',
   active: null,
   lastRollback: null,
   update: null,
@@ -53,6 +53,7 @@ export function createReleaseBridge(): ReleaseBridge {
     getPrPreviewState: () => invokeTauri('get_pr_preview_state', undefined, EMPTY_PR_PREVIEW),
     checkPrPreviewUpdate: () => invokeTauri('get_pr_preview_state', undefined, EMPTY_PR_PREVIEW),
     startPrPreview: async () => ({ status: 'unavailable' as const }),
+    openPrPreviewWindow: async () => ({ status: 'unavailable' as const }),
     cancelPrPreviewDownload: async () => {},
     exitPrPreview: async () => ({ status: 'unavailable' as const }),
     dismissPrPreviewRollback: async () => {},

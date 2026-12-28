@@ -2,9 +2,13 @@
 
 **[nxrust 使用指南](https://nhyxb.github.io/kimi-code-nxrust/)** · [下载 Windows 便携版](https://github.com/nhyxb/kimi-code-nxrust/releases/latest) · [Kimi Code 官方文档](https://moonshotai.github.io/kimi-code/zh/)
 
-> **Windows Rust 重构版（`desktop-win-rs`）· 已同步上游 `v1.8.0`**：本 Fork 在 [`apps/desktop-win-rs/`](./apps/desktop-win-rs/README.md) 中使用 **Rust + Tauri v2 + WebView2 + 原生 Win32 API（DWM Mica/Acrylic、Job Object、ConPTY、截屏枚举）** 重构了 Windows 桌面客户端（Release 体积约 22 MiB，替代 250 MB+ Electron 运行时），并内置可热加载的 **「Prism Sonata（棱镜奏鸣曲）」** 主题包与 Kimi 娘五态陪伴挂件。
+> **Windows Rust 重构版（`desktop-win-rs`）· 已同步上游 `v1.8.1`**：本 Fork 在 [`apps/desktop-win-rs/`](./apps/desktop-win-rs/README.md) 中使用 **Rust + Tauri v2 + WebView2 + 原生 Win32 API（DWM Mica/Acrylic、Job Object、ConPTY、截屏枚举）** 重构了 Windows 桌面客户端（Release 可执行文件约 23 MiB，替代 250 MB+ Electron 运行时），并内置可热加载的 **「Prism Sonata（棱镜奏鸣曲）」** 主题包与 Kimi 娘五态陪伴挂件。
 >
-> **`v1.8.0` 核心增强**：
+> **`v1.8.1` 更新**：
+> - 同步上游 `kimi-code-desktop@1.8.1` 及 `main` 后续更新，`window.kimiDesktop` IPC 契约 **173/173** 全部对齐（新增 `saveFile`、`openRemoteInApp`、`whenServerReachable`、`openPrPreviewWindow` 等能力），「帮我审批」「连接 WSL」「关闭上游遥测」等 Fork 增强全部保留。
+> - **免安装 Node.js 的便携包**：打包时只下载一次官方 Node.js v24.16.0 并缓存，将 `node.exe` 直接放入 ZIP 根目录；用户解压后双击 `kimi-code-win-rs.exe` 即可使用，无需另装 Node.js。
+>
+> **`v1.8.0` 起核心增强**：
 > - **Codex 风格「帮我审批（Approve for me）」**：由 AI 模型自动评估工具与命令权限（默认继承当前会话模型，也可单独指定审批模型），支持桌面端权限菜单、**设置 → 智能体与会话**、CLI `--approve-for-me`，并自动同步至已连接的 WSL / SSH 远端主机。
 > - **ZCode 风格「连接 WSL」**：自动探测本机 WSL 发行版，一键创建 `wsl://` 主机桥接（`wsl.exe --exec` 免手动配置路径）并在原生 ConPTY 终端直连 WSL Linux Shell。
 > - **「关闭上游遥测」**：隐私设置一键即时生效，热停用后端、Electron/WinRS 壳与渲染层遥测上报。

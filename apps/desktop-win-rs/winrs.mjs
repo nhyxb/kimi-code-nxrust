@@ -171,6 +171,21 @@ switch (command) {
   case 'build:rust:release':
     await runCargo(['build', '--release', ...extraArgs]);
     break;
+  case 'package':
+    await buildSidecar();
+    await buildRenderer();
+    await runCargo(['build', '--release']);
+    await runCommand(process.execPath, [resolve(appRoot, 'tools/package-release.mjs')], {
+      cwd: repoRoot,
+    });
+    break;
+  case 'package:bundle':
+    await runCommand(
+      process.execPath,
+      [resolve(appRoot, 'tools/package-release.mjs'), ...extraArgs],
+      { cwd: repoRoot },
+    );
+    break;
   case 'test':
     await runTests();
     break;
@@ -199,8 +214,8 @@ switch (command) {
         'Usage: node apps/desktop-win-rs/winrs.mjs <command>',
         'Commands:',
         '  dev | dev:renderer | build | build:sidecar | build:renderer',
-        '  build:rust | build:rust:release | typecheck | clippy | test | test:rust',
-        '  sync:check | check:all',
+        '  build:rust | build:rust:release | package | package:bundle',
+        '  typecheck | clippy | test | test:rust | sync:check | check:all',
       ].join('\n') + '\n',
     );
 }

@@ -3,9 +3,10 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
 use url::Url;
@@ -100,15 +101,26 @@ fn urlencoding_simple(input: &str) -> String {
     out
 }
 
+fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
+    let raw = path.to_string_lossy();
+    if let Some(rest) = raw.strip_prefix("\\\\?\\UNC\\") {
+        return PathBuf::from(format!("\\\\{rest}"));
+    }
+    if let Some(rest) = raw.strip_prefix("\\\\?\\") {
+        return PathBuf::from(rest);
+    }
+    path
+}
+
 pub fn resolve_sidecar_script(resource_dir: Option<&Path>) -> Option<PathBuf> {
     if let Ok(explicit) = std::env::var("KIMI_WINRS_SIDECAR_SCRIPT") {
-        let p = PathBuf::from(explicit);
+        let p = strip_verbatim_prefix(PathBuf::from(explicit));
         if p.is_file() {
             return Some(p);
         }
     }
     if let Some(res) = resource_dir {
-        let bundled = res.join("sidecar").join("kap-host.mjs");
+        let bundled = strip_verbatim_prefix(res.join("sidecar").join("kap-host.mjs"));
         if bundled.is_file() {
             return Some(bundled);
         }
@@ -135,7 +147,7 @@ pub fn resolve_sidecar_script(resource_dir: Option<&Path>) -> Option<PathBuf> {
                     .join("kap-host.mjs"),
             ] {
                 if candidate.is_file() {
-                    return Some(candidate);
+                    return Some(strip_verbatim_prefix(candidate));
                 }
             }
         }
@@ -157,6 +169,7 @@ fn resolve_bundled_node_in(dir: &Path) -> Option<PathBuf> {
     ]
     .into_iter()
     .find(|candidate| candidate.is_file())
+    .map(strip_verbatim_prefix)
 }
 
 fn resolve_node_executable() -> String {
@@ -262,12 +275,20 @@ impl ServerSupervisor {
             .take()
             .ok_or_else(|| "sidecar stdout unavailable".to_string())?;
         let stderr = child.stderr.take();
+        let stderr_tail: Arc<Mutex<VecDeque<String>>> = Arc::new(Mutex::new(VecDeque::new()));
 
         if let Some(err_stream) = stderr {
+            let tail = Arc::clone(&stderr_tail);
             tokio::spawn(async move {
                 let mut lines = BufReader::new(err_stream).lines();
                 while let Ok(Some(line)) = lines.next_line().await {
                     tracing::warn!(target: "kap_sidecar", "{line}");
+                    if let Ok(mut buffer) = tail.lock() {
+                        if buffer.len() >= 20 {
+                            buffer.pop_front();
+                        }
+                        buffer.push_back(line);
+                    }
                 }
             });
         }
@@ -285,8 +306,32 @@ impl ServerSupervisor {
             }
             Err("kap-host sidecar exited before reporting ready".to_string())
         })
-        .await
-        .map_err(|_| "timed out waiting for kap-host sidecar".to_string())??;
+        .await;
+        let ready = match ready {
+            Ok(Ok(msg)) => msg,
+            Ok(Err(message)) => {
+                tokio::time::sleep(std::time::Duration::from_millis(120)).await;
+                let tail = stderr_tail
+                    .lock()
+                    .map(|guard| guard.iter().cloned().collect::<Vec<_>>())
+                    .unwrap_or_default();
+                let detail = if tail.is_empty() {
+                    String::new()
+                } else {
+                    format!("\nstderr:\n{}", tail.join("\n"))
+                };
+                return Err(format!(
+                    "{message} (node: {node_bin}, script: {}){detail}",
+                    script.display()
+                ));
+            }
+            Err(_) => {
+                return Err(format!(
+                    "timed out waiting for kap-host sidecar (node: {node_bin}, script: {})",
+                    script.display()
+                ))
+            }
+        };
 
         tokio::spawn(async move {
             while let Ok(Some(line)) = lines.next_line().await {
@@ -354,5 +399,21 @@ mod tests {
         let node = dir.path().join("node.exe");
         std::fs::write(&node, b"stub").expect("write node stub");
         assert_eq!(resolve_bundled_node_in(dir.path()), Some(node));
+    }
+
+    #[test]
+    fn strips_windows_verbatim_prefixes_before_spawning_node() {
+        assert_eq!(
+            strip_verbatim_prefix(PathBuf::from(r"\\?\C:\Apps\WinRS\sidecar\kap-host.mjs")),
+            PathBuf::from(r"C:\Apps\WinRS\sidecar\kap-host.mjs")
+        );
+        assert_eq!(
+            strip_verbatim_prefix(PathBuf::from(r"\\?\UNC\server\share\kap-host.mjs")),
+            PathBuf::from(r"\\server\share\kap-host.mjs")
+        );
+        assert_eq!(
+            strip_verbatim_prefix(PathBuf::from(r"C:\Apps\WinRS\node.exe")),
+            PathBuf::from(r"C:\Apps\WinRS\node.exe")
+        );
     }
 }

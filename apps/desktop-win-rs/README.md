@@ -58,7 +58,7 @@
 
 ### 3. 零冲突上游同步架构
 - 主体新代码收敛在 `apps/desktop-win-rs/`；仅在上游包中保留少量刻意跨包增强（同步手册中的「刻意增强清单」），未来合并上游时按该清单逐项保留。
-- 内置 `oxc-parser` 静态契约守门脚本（`tools/upstream-sync-check.mjs`），当前已对齐上游 `1.8.1` 的 **173 个 `window.kimiDesktop` IPC 成员**（`windowBridge` 31、`releaseBridge` 23、`systemBridge` 36、`browserBridge` 83），并配套 **320 项 Vitest 契约/主题测试 + 40 项 Rust 单元测试**（当前实测）。
+- 内置 `oxc-parser` 静态契约守门脚本（`tools/upstream-sync-check.mjs`），当前已对齐上游 `1.8.1` 的 **173 个 `window.kimiDesktop` IPC 成员**（`windowBridge` 31、`releaseBridge` 23、`systemBridge` 36、`browserBridge` 83），并配套 **320 项 Vitest 契约/主题测试 + 41 项 Rust 单元测试**（当前实测）。
 - 详见上游同步手册：[UPSTREAM_SYNC.md](./UPSTREAM_SYNC.md)。
 
 ---
@@ -93,7 +93,7 @@ node apps/desktop-win-rs/winrs.mjs package:bundle
 # 开发热更新模式（同时启动 Vite HMR + Sidecar + Rust 窗口）
 node apps/desktop-win-rs/winrs.mjs dev
 
-# 一键全量校验（173/173 IPC 契约 + tsc + 320 Vitest + 40 Rust 测试 + clippy）
+# 一键全量校验（173/173 IPC 契约 + tsc + 320 Vitest + 41 Rust 测试 + clippy）
 node apps/desktop-win-rs/winrs.mjs check:all
 ```
 

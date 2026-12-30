@@ -56,6 +56,7 @@ export const UNDECLARED_READS = [
   { from: /^packages\/kap-server\/src\/services\/plugins\/pluginBridgeRuntime\.ts$/, tests: 'apps/desktop/tests/renderer/client/uiPluginSessions.test.ts' },
   { from: /^packages\/kap-server\/src\/services\/plugins\/pluginBridgeRuntime\.ts$/, tests: 'apps/desktop/tests/renderer/features/pluginDynamicProviderSelector.test.ts' },
   { from: /^packages\/kap-server\/schema\/asyncapi\.json$/, tests: 'apps/desktop/tests/renderer/core/api.test.ts' },
+  { from: /^apps\/desktop\/src\/shared\/(?:browser|browser-data|browser-sites|quit-confirm)\.ts$/, tests: 'apps/desktop-win-rs/tests/bridge-contract.test.ts' },
 ];
 
 const SCENARIO_TOOLS = /^(?:packages\/testkit\/src\/|tests\/scenarios\/(?!.*\.(?:test\.ts|md)$))/;

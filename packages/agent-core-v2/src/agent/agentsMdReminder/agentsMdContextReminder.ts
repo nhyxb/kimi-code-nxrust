@@ -99,6 +99,7 @@ export function registerAgentsMdContextReminder(deps: {
   readonly sessionContext: ISessionContext;
   readonly seedKnownPaths: (paths: readonly string[], cwd: string) => void;
   readonly instructionsOnDidChange: Event<unknown>;
+  readonly injectAgentsMdEnabled?: () => boolean;
 }): IDisposable {
   let dirty = true;
   const changeSub = deps.instructionsOnDidChange(() => {
@@ -110,6 +111,7 @@ export function registerAgentsMdContextReminder(deps: {
     agentsMdContextFold,
     async (state, { signal }) => {
       if (!dirty && state.fullHash !== undefined) return undefined;
+      if (deps.injectAgentsMdEnabled?.() === false) return undefined;
       if (!deps.environment.isAvailable(['fs'])) return undefined;
       dirty = false;
       try {
@@ -134,6 +136,7 @@ async function computeAgentsMdContext(
     readonly bootstrap: IBootstrapService;
     readonly sessionContext: ISessionContext;
     readonly seedKnownPaths: (paths: readonly string[], cwd: string) => void;
+    readonly injectAgentsMdEnabled?: () => boolean;
   },
 ) {
   const lease = acquireEnvironmentLease(deps.environment, ['fs']);

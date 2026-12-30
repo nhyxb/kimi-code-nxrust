@@ -521,7 +521,7 @@ export default {
   secondaryModelRuleCollapse: 'Show less',
   approveForMeSection: 'Approve for me',
   approveForMeToggle: 'Approve for me',
-  approveForMeHint: 'Codex-style auto approval reviewer: lets an AI model evaluate tool & command requests and approve or escalate to you',
+  approveForMeHint: 'Lets an AI model review tool and command requests; actions it cannot approve are denied with a reason for the main agent, which then tries another approach or asks you for authorization later',
   approveForMeModel: 'Approval model',
   approveForMeModelHint: 'Inherits the active session model by default; you can also choose a dedicated model for review',
   approveForMeInheritCurrent: 'Inherit current model (default)',

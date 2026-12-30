@@ -13,6 +13,7 @@ export default {
   expandAll: '展开全部项目',
   newChat: '新建会话',
   extensions: '扩展',
+  subagents: '子智能体',
   untitledSession: '新会话',
   newWorkspace: '新建项目',
   newWorkspaceNeedsConnection: '连接后可新建项目',

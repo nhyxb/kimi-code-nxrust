@@ -223,6 +223,8 @@ export * from '#/app/agentProfileCatalog/builtinAgentProfileLoaderService';
 export * from '#/app/agentProfileCatalog/organizationInstructions';
 export * from '#/app/agentProfileCatalog/profile-shared';
 export * from '#/app/agentProfileCatalog/promptPrefix';
+export * from '#/app/agentProfileManagement/userAgentProfileManagement';
+export * from '#/app/agentProfileManagement/userAgentProfileManagementService';
 export {
   registerAgentProfile,
   getAgentProfileContributions,

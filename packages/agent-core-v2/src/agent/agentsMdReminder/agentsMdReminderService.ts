@@ -46,6 +46,7 @@ import {
 import type { AgentToolPreparation } from '#/agent/toolExecutor/toolPrepared';
 import { IEventDispatcher } from '#/state/eventDispatcher';
 import type { ToolExecutionEvent } from '@moonshot-ai/core/tool/types';
+import { ISessionAgentProfileCatalog } from '#/session/sessionAgentProfileCatalog/sessionAgentProfileCatalog';
 
 import { IAgentAgentsMdReminderService } from './agentsMdReminder';
 import { registerAgentsMdContextReminder } from './agentsMdContextReminder';
@@ -116,6 +117,7 @@ export class AgentAgentsMdReminderService
         sessionContext: this.sessionContext,
         seedKnownPaths: (paths, cwd) => this.seedInjected(paths, cwd),
         instructionsOnDidChange: this.instructions.onDidChange,
+        injectAgentsMdEnabled: () => this.injectAgentsMdEnabled(),
       }),
     );
     this._register(
@@ -166,6 +168,20 @@ export class AgentAgentsMdReminderService
     this.states.set(agentsMdReminderSeededKey, true);
   }
 
+  private injectAgentsMdEnabled(): boolean {
+    try {
+      const loop = this.instantiation.invokeFunction((accessor) => accessor.get(IAgentLoopService));
+      const profileName = loop.data().profileName;
+      if (profileName === undefined) return true;
+      const catalog = this.instantiation.invokeFunction((accessor) =>
+        accessor.get(ISessionAgentProfileCatalog),
+      );
+      return catalog.get(profileName)?.injectAgentsMd !== false;
+    } catch {
+      return true;
+    }
+  }
+
   private trackChanges(changes: readonly WatchChange[]): void {
     if (!this.states.get(agentsMdReminderSeededKey)) return;
     const entries = new Map<string, WatchChange>();
@@ -198,6 +214,7 @@ export class AgentAgentsMdReminderService
   private async injectReminder(
     context: ContextInjectionContext<readonly string[]>,
   ): Promise<ContextInjectionResult<readonly string[]> | undefined> {
+    if (!this.injectAgentsMdEnabled()) return undefined;
     await this.settled();
     const readRecently = new Set(this.readRecently);
     this.readRecently.clear();
@@ -233,6 +250,7 @@ export class AgentAgentsMdReminderService
 
   private async probeAndRemind(ctx: ToolDidExecuteContext): Promise<void> {
     if (ctx.outcome !== 'executed') return;
+    if (!this.injectAgentsMdEnabled()) return;
     try {
       await this.ensureSeeded();
       const { dirs, selfKnown } = this.targetDirs(ctx);

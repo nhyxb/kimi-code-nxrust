@@ -13,6 +13,8 @@ import { IAgentProfileRegistry } from '#/app/agentProfileCatalog/agentProfileReg
 import { AgentProfileRegistryService } from '#/app/agentProfileCatalog/agentProfileRegistryService';
 import { IBuiltinAgentProfileLoader } from '#/app/agentProfileCatalog/builtinAgentProfileLoader';
 import { BuiltinAgentProfileLoaderService } from '#/app/agentProfileCatalog/builtinAgentProfileLoaderService';
+import { IUserAgentProfileManagementService } from '#/app/agentProfileManagement/userAgentProfileManagement';
+import { UserAgentProfileManagementService } from '#/app/agentProfileManagement/userAgentProfileManagementService';
 import { IBusinessSystemPromptService } from '#/app/businessSystemPrompt/businessSystemPrompt';
 import { BusinessSystemPromptService } from '#/app/businessSystemPrompt/businessSystemPromptService';
 import type { CompositionModule } from '#/app/composition/module';
@@ -45,6 +47,7 @@ export function profileModule(): CompositionModule {
       add(IAgentIdentity, AgentIdentityService, ScopeActivation.OnScopeCreated, 'agentIdentity');
       add(IAgentProfileRegistry, AgentProfileRegistryService, ScopeActivation.OnScopeCreated, 'agentProfileCatalog');
       add(IBuiltinAgentProfileLoader, BuiltinAgentProfileLoaderService, ScopeActivation.OnScopeCreated, 'agentProfileCatalog');
+      add(IUserAgentProfileManagementService, UserAgentProfileManagementService, ScopeActivation.OnScopeCreated, 'agentProfileManagement');
       add(ISkillDiscovery, InMemorySkillDiscovery, ScopeActivation.OnScopeCreated, 'skillCatalog');
       add(IKimiCodeClientConfigService, KimiCodeClientConfigService, ScopeActivation.OnScopeCreated, 'kimiCodeClientConfig');
       add(IBusinessSystemPromptService, BusinessSystemPromptService, ScopeActivation.OnScopeCreated, 'businessSystemPrompt');

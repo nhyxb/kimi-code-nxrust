@@ -21,6 +21,13 @@ export function agentProfileFromFile(
     tools: definition.tools,
     disallowedTools: definition.disallowedTools,
     subagents: definition.subagents,
+    ...(definition.color === undefined ? {} : { color: definition.color }),
+    ...(definition.model === undefined ? {} : { model: definition.model }),
+    ...(definition.effort === undefined ? {} : { effort: definition.effort }),
+    ...(definition.injectAgentsMd === undefined
+      ? {}
+      : { injectAgentsMd: definition.injectAgentsMd }),
+    ...(definition.enabled === undefined ? {} : { enabled: definition.enabled }),
     renderSystemPrompt: (context) =>
       renderPromptTemplateResult(definition.prompt, context, basePrompt),
   });
@@ -31,7 +38,9 @@ export function profilesFromDiscovery(
   basePrompt: (context: AgentProfileContext) => SystemPromptRenderResult,
 ): AgentProfileContribution {
   return {
-    profiles: result.agents.map((definition) => agentProfileFromFile(definition, basePrompt)),
+    profiles: result.agents
+      .filter((definition) => definition.enabled !== false)
+      .map((definition) => agentProfileFromFile(definition, basePrompt)),
     skipped: result.skipped,
     scannedRoots: result.scannedRoots,
   };

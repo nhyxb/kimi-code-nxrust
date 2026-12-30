@@ -14,7 +14,7 @@ import PluginDebugBanner from './components/plugins/PluginDebugBanner.vue';
 import PluginPageView from './components/plugins/PluginPageView.vue';
 import PluginSandboxStage from './components/plugins/PluginSandboxStage.vue';
 import { focusAfterTabClose, focusClosedPanelToggle } from './components/panel/tabCloseFocus';
-import { ExtensionsView, SessionAdminView, useSessionAdminBatch, PluginDeepLinkInstallDialog, PluginRuntimePermissionHost } from './features';
+import { ExtensionsView, SubagentsView, SessionAdminView, useSessionAdminBatch, PluginDeepLinkInstallDialog, PluginRuntimePermissionHost } from './features';
 import { SelectionActionBubble } from './features';
 import { MediaLightbox } from './features';
 import { FileContextMenuHost } from './features';
@@ -1784,6 +1784,11 @@ function openPr(url: string): void {
       :active="mainView === 'extensions'"
       @marketplace-slot-change="extensionsMarketplaceSlotEl = $event"
       @marketplace-host-view-change="extensionsMarketplaceHostView = $event"
+    />
+
+    <SubagentsView
+      v-show="mainView === 'subagents' && activePluginPageKey === null"
+      :active="mainView === 'subagents'"
     />
 
     <PanelTabs

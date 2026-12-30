@@ -205,7 +205,7 @@ export class AutoReviewService extends Service implements IAutoReviewService {
         void this.dispatcher.dispatch(new WarningIssued({
           agentId: this.scopeContext.agentId,
           code: 'auto_review_unavailable',
-          message: `Tool approval review is unavailable (${outcome.reason}); falling back to normal permission handling.`,
+          message: `Tool approval review is unavailable (${outcome.reason}); the pending tool call is rejected.`,
         }));
       }
     } else {

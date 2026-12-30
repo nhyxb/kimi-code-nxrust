@@ -8,7 +8,7 @@
 
 <p align="center">
   <strong>基于 Tauri v2 + 纯 Rust Windows 原生后端重构的 Kimi Code Desktop（<code>v1.8.1</code>）</strong><br/>
-  同步上游 <code>v1.8.1</code> · Codex 风格「帮我审批」· ZCode 风格「连接 WSL」· 即时「关闭上游遥测」· 内置 Node.js 免安装便携包<br/>
+  同步上游 <code>v1.8.1</code> · 「帮我审批」· 「连接 WSL」· 即时「关闭上游遥测」· 子智能体管理 · 内置 Node.js 免安装便携包<br/>
   真实 WebView2 子视图浏览器 · 可热加载导入导出主题包（Prism Sonata）· Kimi 娘后端五态实时联动
 </p>
 
@@ -42,8 +42,9 @@
 - **Win32 Job Object 后端进程树监管**（`src-tauri/src/win32/job_object.rs`、`src-tauri/src/server.rs`、`sidecar/kap-host.ts`）：封装上游 `@moonshot-ai/kap-server` + `agent-core-v2` 为无外部依赖的单文件 Sidecar，退出或异常时由 Windows 内核级回收全部子进程；每次启动生成 32 字节随机密钥，通过标准 REST Bearer 与 WebSocket 子协议鉴权。
 - **纯 Rust Windows ConPTY 原生终端**（`src-tauri/src/terminal.rs`、`src-tauri/src/win32/process_inspect.rs`）：使用 `portable-pty` 替代 `node-pty`，自动探测 PowerShell 7 / WindowsPowerShell / `cmd.exe` / OpenSSH，并通过 Win32 Toolhelp 进程快照实现终端活跃状态检测。
 - **真实内嵌 WebView2 子视图浏览器**（`src-tauri/src/browser_webview.rs`、`src-tauri/src/browser_compat.rs`）：基于 Tauri v2 多 WebView `add_child` 创建独立子视图，直接对接 `ICoreWebView2` 完成前进/后退/刷新、17 档缩放（25%–500%）、页内查找、打印、`ICoreWebView2_8::SetIsMuted` 静音、自定义 User-Agent、设备模拟、可见性与遮挡同步、窗口边界跟随，并持久化历史、站点权限与搜索/自动播放偏好。
-- **ZCode 风格「连接 WSL」**（`src-tauri/src/terminal.rs` + `packages/kap-server` 主机桥）：自动枚举本机 WSL 发行版（`wsl --list --verbose`，兼容 UTF-16LE 输出），一键添加 `wsl://<distro>`（可选 `wsl://<user>@<distro>`）主机；后端经 `wsl.exe` 直接执行，并在 `~/.kimi-code/bin`、`PATH`、nvm/fnm/volta/全局 npm 目录中自动发现 `kimi` 可执行文件，终端侧以原生 ConPTY 拉起 `wsl.exe` 直连 Linux Shell。
-- **桌面端集成增强**：权限选择器与「设置 → 智能体与会话」新增 Codex 风格「帮我审批（Approve for me）」（默认继承当前会话模型，也可指定专用审批模型，CLI 对应 `--approve-for-me`）；同时提供「关闭上游遥测」即时开关，运行时同步停用后端 / 桌面壳 / 渲染层的遥测上报。
+- **「连接 WSL」**（`src-tauri/src/terminal.rs` + `packages/kap-server` 主机桥）：通过 `wsl --list --verbose`（兼容 UTF-16LE 输出）列出本机 WSL 发行版，在设置中选择即可添加 `wsl://<distro>`（可选 `wsl://<user>@<distro>`）主机；后端经 `wsl.exe` 直接执行，并在 `~/.kimi-code/bin`、`PATH`、nvm/fnm/volta/全局 npm 目录中自动发现 `kimi` 可执行文件，终端侧以原生 ConPTY 拉起 `wsl.exe` 直连 Linux Shell。
+- **桌面端集成增强**：权限选择器与「设置 → 智能体与会话」提供「帮我审批（Approve for me）」（默认继承当前会话模型，也可指定专用审批模型，CLI 对应 `--approve-for-me`）；无法确认的操作会直接拒绝并告知主智能体，由它尝试其他方案或稍后再向你请求授权。同时提供「关闭上游遥测」即时开关，运行时同步停用后端 / 桌面壳 / 渲染层的遥测上报。
+- **子智能体管理**（侧边栏「子智能体」→`/subagents`）：管理 `~/.kimi-code/agents/*.md` 中的用户级自定义 Agent 配置，支持搜索、启用/停用开关、删除，以及编辑名称、颜色标记、模型与思考强度、描述、可用工具、系统提示词与「注入 AGENTS.md」；保存后自动刷新已加载工作区。接口为 `/api/v1/agent-profiles`。
 - **纯 Rust Win32 系统能力**：窗口枚举与 GDI 屏幕捕获（`win32/window_enum.rs`）、本地编辑器/终端/浏览器探测与启动（`win32/open_in.rs`，支持 VS Code / Insiders / Cursor / Zed 的远程打开 URL 构造）、`SetThreadExecutionState` 防休眠（`win32/power.rs`）、任务栏像素角标与闪烁（`win32/taskbar.rs`）、中英双语托盘与自定义标题栏原生弹出菜单（`shell_ui.rs`）、深链接运行时注册与路径穿越拦截（`deep_link.rs`）、异步全局快捷键与截屏回调、环境变量白名单与 ZIP 诊断归档（`commands.rs`）。
 
 ### 2. 深度定制主题：Prism Sonata（棱镜奏鸣曲）

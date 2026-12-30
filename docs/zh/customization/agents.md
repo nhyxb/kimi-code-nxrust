@@ -55,6 +55,8 @@ subagent 的权限规则继承自 main agent：main agent 通过 `/permission` �
 
 自定义 Agent 可以作为 subagent 被委派：main agent 会自动发现它们，与内置 subagent 并列。自定义 Agent 也可以在启动时选为 main agent。
 
+桌面端（WinRS）侧边栏提供「子智能体」页面（`/subagents`），可直接管理用户级 `~/.kimi-code/agents/` 下的自定义 Agent 文件：搜索、启用/停用、删除，以及编辑名称、颜色标记、模型与思考强度、描述、可用工具、系统提示词和「注入 AGENTS.md」。
+
 ### Agent 目录
 
 Kimi Code CLI 按作用域发现 Agent 文件，作用域越具体，优先级越高：**显式（`--agent-file`）> 项目 > 额外 > 用户 > Plugin > 内置**。两个文件定义了相同的 `name` 时，高优先级作用域胜出。每个目录都会递归扫描 `.md` 文件。
@@ -122,6 +124,11 @@ disallowedTools:
 | `tools` | 否 | 工具允许列表。MCP 工具用 glob 匹配（如 `mcp__github__*`）；支持 YAML 列表或逗号分隔字符串。缺省或单独的 `*` 表示允许全部工具，空列表表示禁用全部工具 |
 | `disallowedTools` | 否 | 工具禁止列表，写法与匹配规则和 `tools` 相同，在 `tools` 之后应用 |
 | `subagents` | 否 | 允许委派的 subagent 名称列表，写法与 `tools` 相同。缺省继承内置默认委派列表，单独的 `*` 表示可委派所有类型。main agent 的有效委派列表会自动并入所有发现的自定义 Agent |
+| `color` | 否 | 桌面端子智能体列表使用的颜色标记：`orange`、`red`、`green`、`teal`、`blue`、`purple`、`pink` 或 `gray` |
+| `model` | 否 | 该 Agent 固定使用的模型别名；未设置时沿用 `[secondary_model]` 模型池或继承调用方模型 |
+| `effort` | 否 | 该 Agent 固定使用的 Thinking 档位，需为 `model` 支持的档位 |
+| `injectAgentsMd` | 否 | 默认 `true`；设为 `false` 时该 Agent 不接收 `AGENTS.md` 上下文提醒 |
+| `enabled` | 否 | 默认 `true`；设为 `false` 时跳过该 Agent 文件，不参与发现 |
 
 内置工具与用户工具按名称精确匹配（区分大小写）；以 `mcp__` 开头的条目按 glob 匹配 MCP 工具。以下三种写法永远匹配不到任何工具，在 profile 生效时会给出警告：
 
@@ -131,7 +138,7 @@ disallowedTools:
 
 正文即 Agent 的系统提示词，只展开 `${base_prompt}` 这一个变量：它会在放置的位置嵌入有效默认系统提示词（内置默认，或存在时为你的 `SYSTEM.md` 覆盖），因此文件可以包裹默认行为而不是替换它。其余所有 `${...}` 占位符（如 `${cwd}`、`${skills}`）都原样保留字面量，单独的 `$` 没有特殊含义。运行环境、`AGENTS.md` 内容、Skills 目录、plugin 指令和组织指令等运行时上下文通过独立的 `<system-reminder>` 消息下发，不再通过模板变量注入。变量表见 [SYSTEM.md 小节](#用-systemmd-覆盖-main-agent-的系统提示词)。
 
-未知字段会被忽略，新版本写的文件在旧版本上仍可读取。其他 Agent 工具的字段（如 Claude Code 的 `model`、OpenCode 的 `mode`）同样会被忽略。加上 `tools` 的逗号分隔写法和 `name` 缺省回退到文件名，Claude Code 与 OpenCode 风格的 Agent 文件一般可直接加载，只含 `description` 和正文的最小文件可跨工具通用。
+未知字段会被忽略，新版本写的文件在旧版本上仍可读取。OpenCode 的 `mode` 等其他工具的专有字段同样会被忽略。加上 `tools` 的逗号分隔写法和 `name` 缺省回退到文件名，Claude Code 与 OpenCode 风格的 Agent 文件一般可直接加载，只含 `description` 和正文的最小文件可跨工具通用。
 
 目录中发现的非法文件会被跳过并告警，不影响其他文件。通过 `--agent-file` 显式传入的文件必须合法，否则 CLI 会报错并退出。
 

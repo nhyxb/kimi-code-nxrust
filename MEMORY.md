@@ -17,16 +17,22 @@
 
 ## Architecture & Key Decisions
 
-1. **Codex-style 「帮我审批」 (Approve for me, inherits current model by default)**:
+1. **「帮我审批」 (Approve for me, inherits current model by default)**:
    - Core (`packages/agent-core-v2/src/features/autoReview/`): extended `AutoReviewConfigSchema` with `enabled?: boolean`, `inheritCurrentModel?: boolean`, and sentinel `model = 'inherit'`. `SessionAutoReviewService.isEnabled()` honors `KIMI_CODE_APPROVE_FOR_ME`, `config.autoReview.enabled`, then `auto_review` flag; `resolveBinding()` skips cloud model overrides when inheriting current model or when `telemetry === false`.
+   - Review outcomes are direct-deny: `autoReviewGate.resolveAutoReview` only allows on `allow`; `deny`, `escalate`, `failed` (config errors), timeout and unavailable failures all reject without showing an approval card, returning the reason plus guidance for the main agent to try another approach or finish the rest of its work first, then ask the user for authorization in its reply. No fallback to normal permission handling when review is unavailable.
    - Server (`packages/kap-server/src/protocol/rest-config.ts`, `routes/config.ts`): supports `auto_review` config patches including `null` key deletion.
-   - Desktop UI: 4th permission mode option in `Composer.vue` (`approve-for-me` → `yolo` + `autoReview.enabled` + inherit current model), plus dedicated 「帮我审批」 section in `SettingsDialog.vue` (Agent & Sessions tab) with model selector defaulting to `继承当前模型（默认）`.
+   - Desktop UI: 4th permission mode option in `ComposerToolbar.vue` (`approve-for-me` → `yolo` + `autoReview.enabled` + inherit current model), plus dedicated 「帮我审批」 section in `AgentPanel.vue` (Agent & Sessions tab) with model selector defaulting to `继承当前模型（默认）`.
    - CLI: `--approve-for-me` flag registered in `apps/kimi-code/src/cli/` and `tests/e2e/feature-map/features/cli.json` (`C47`).
 
-2. **Connect WSL (ZCode-inspired)**:
+2. **Connect WSL**:
    - Backend (`packages/kap-server/src/services/hosts/wslDistros.ts`, `sshKapBridge.ts`, `routes/hosts.ts`): detects local WSL distros via `wsl.exe --list --verbose` (UTF-16LE decoding), exposes `GET /api/v1/hosts::wsl-distros`, and supports `wsl://<distro>` / `wsl://<user>@<distro>` transport with automatic `kimi` binary discovery across `~/.kimi-code/bin`, PATH, nvm/fnm/volta/npm paths.
    - Rust ConPTY (`apps/desktop-win-rs/src-tauri/src/terminal.rs`): recognizes `wsl://` targets and spawns `wsl.exe -d <distro> [--cd <cwd>]` natively; also exposes `list_wsl_distros` Tauri command.
    - Desktop UI (`HostsPanel.vue`): 「SSH / WSL」 tab with dedicated 「连接 WSL」 picker, badges, and one-click connect.
+
+2.5. **Subagents management (desktop 「子智能体」 page at `/subagents`)**:
+   - Core: agent file frontmatter gains optional `color`, `model`, `effort`, `injectAgentsMd` (default true), `enabled` (default true; disabled files skipped by `profilesFromDiscovery`). `SessionSubagentService.planSpawn` uses the profile's fixed `model`/`effort` first (`SubagentModelSource` adds `'profile'`), else the `[secondary_model]` pool or caller inheritance. `injectAgentsMd: false` skips AGENTS.md reminders for that agent.
+   - Service/API: `IUserAgentProfileManagementService` (`src/app/agentProfileManagement/`) provides list/get/create/update/delete/refresh for `~/.kimi-code/agents/*.md`; REST `/api/v1/agent-profiles` (+ `:refresh`), error codes `40424/40948/40949`, tested in `packages/kap-server/test/agentProfiles.test.ts`. API surface digest updated to `0b9bd4c8…` (apiLevel stays 2).
+   - Renderer: `features/subagents/SubagentsView.vue` + `useAgentProfiles.ts`, sidebar 「子智能体」 entry & `/subagents` main view, i18n `subagents` zh/en; client API methods `listAgentProfiles/getAgentProfile/createAgentProfile/updateAgentProfile/deleteAgentProfile/refreshAgentProfiles`.
 
 3. **Disable Upstream Telemetry (Immediate Runtime Effect)**:
    - `packages/kap-server/src/services/telemetry.ts`: subscribes to `IConfigService.onDidSectionChange('telemetry')` to hot-dispose/re-attach `CloudAppender`; supports soft initial disable via `KIMI_WINRS_INITIAL_DISABLE_TELEMETRY=1` so runtime re-enabling still works.

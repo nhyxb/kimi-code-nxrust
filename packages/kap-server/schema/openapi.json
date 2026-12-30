@@ -145,6 +145,102 @@
         ],
         "type": "object"
       },
+      "ErrorAgentProfileAlreadyExists": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              40948
+            ],
+            "type": "number"
+          },
+          "data": {
+            "enum": [
+              null
+            ],
+            "nullable": true,
+            "type": "string"
+          },
+          "details": {},
+          "msg": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "msg",
+          "data",
+          "request_id"
+        ],
+        "type": "object"
+      },
+      "ErrorAgentProfileNotFound": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              40424
+            ],
+            "type": "number"
+          },
+          "data": {
+            "enum": [
+              null
+            ],
+            "nullable": true,
+            "type": "string"
+          },
+          "details": {},
+          "msg": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "msg",
+          "data",
+          "request_id"
+        ],
+        "type": "object"
+      },
+      "ErrorAgentProfileStale": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              40949
+            ],
+            "type": "number"
+          },
+          "data": {
+            "enum": [
+              null
+            ],
+            "nullable": true,
+            "type": "string"
+          },
+          "details": {},
+          "msg": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "msg",
+          "data",
+          "request_id"
+        ],
+        "type": "object"
+      },
       "ErrorAuthModelNotResolved": {
         "additionalProperties": false,
         "properties": {
@@ -2657,6 +2753,72 @@
           "msg",
           "data",
           "request_id"
+        ],
+        "type": "object"
+      },
+      "GetAgentProfilesResponseAgentColor": {
+        "enum": [
+          "orange",
+          "red",
+          "green",
+          "teal",
+          "blue",
+          "purple",
+          "pink",
+          "gray"
+        ],
+        "type": "string"
+      },
+      "GetAgentProfilesResponseOkAgent": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "$ref": "#/components/schemas/GetAgentProfilesResponseAgentColor"
+          },
+          "description": {
+            "type": "string"
+          },
+          "effort": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "etag": {
+            "type": "string"
+          },
+          "inject_agents_md": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "path",
+          "tools",
+          "inject_agents_md",
+          "enabled",
+          "prompt",
+          "etag"
         ],
         "type": "object"
       },
@@ -5607,6 +5769,97 @@
           }
         ]
       },
+      "PostAgentProfilesRequestColor": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/GetAgentProfilesResponseAgentColor"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "PostAgentProfilesRequestModel": {
+        "anyOf": [
+          {
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "PostAgentProfilesRequestTools": {
+        "anyOf": [
+          {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "PostAgentProfilesResponse": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "enum": [
+                  0
+                ],
+                "type": "number"
+              },
+              "data": {
+                "additionalProperties": false,
+                "properties": {
+                  "agent": {
+                    "$ref": "#/components/schemas/GetAgentProfilesResponseOkAgent"
+                  },
+                  "refresh_error": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "agent"
+                ],
+                "type": "object"
+              },
+              "details": {},
+              "msg": {
+                "type": "string"
+              },
+              "request_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "msg",
+              "data",
+              "request_id"
+            ],
+            "type": "object"
+          },
+          {
+            "$ref": "#/components/schemas/ErrorValidationFailed"
+          },
+          {
+            "$ref": "#/components/schemas/ErrorAgentProfileNotFound"
+          },
+          {
+            "$ref": "#/components/schemas/ErrorAgentProfileAlreadyExists"
+          },
+          {
+            "$ref": "#/components/schemas/ErrorAgentProfileStale"
+          }
+        ]
+      },
       "PostCapabilitiesInstallResponse": {
         "oneOf": [
           {
@@ -8400,6 +8653,527 @@
   },
   "openapi": "3.0.3",
   "paths": {
+    "/api/v1/agent-profiles": {
+      "get": {
+        "description": "List user-level custom agent profiles (subagents) from the user agent directory",
+        "operationId": "listAgentProfiles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        0
+                      ],
+                      "type": "number"
+                    },
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "agents": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "color": {
+                                "$ref": "#/components/schemas/GetAgentProfilesResponseAgentColor"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "effort": {
+                                "type": "string"
+                              },
+                              "enabled": {
+                                "type": "boolean"
+                              },
+                              "inject_agents_md": {
+                                "type": "boolean"
+                              },
+                              "model": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "path": {
+                                "type": "string"
+                              },
+                              "tools": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "nullable": true,
+                                "type": "array"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "description",
+                              "path",
+                              "tools",
+                              "inject_agents_md",
+                              "enabled"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "root": {
+                          "type": "string"
+                        },
+                        "skipped": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "path",
+                              "reason"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "root",
+                        "agents",
+                        "skipped"
+                      ],
+                      "type": "object"
+                    },
+                    "details": {},
+                    "msg": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "msg",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "tags": [
+          "agent-profiles"
+        ]
+      },
+      "post": {
+        "description": "Create a user-level custom agent profile",
+        "operationId": "createAgentProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "color": {
+                    "$ref": "#/components/schemas/PostAgentProfilesRequestColor"
+                  },
+                  "description": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "effort": {
+                    "$ref": "#/components/schemas/PostAgentProfilesRequestModel"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "inject_agents_md": {
+                    "type": "boolean"
+                  },
+                  "model": {
+                    "$ref": "#/components/schemas/PostAgentProfilesRequestModel"
+                  },
+                  "name": {
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                    "type": "string"
+                  },
+                  "prompt": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "tools": {
+                    "$ref": "#/components/schemas/PostAgentProfilesRequestTools"
+                  }
+                },
+                "required": [
+                  "name",
+                  "description",
+                  "prompt"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostAgentProfilesResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "tags": [
+          "agent-profiles"
+        ]
+      }
+    },
+    "/api/v1/agent-profiles/{name}": {
+      "delete": {
+        "description": "Delete a user-level custom agent profile",
+        "operationId": "deleteAgentProfile",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "etag",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            0
+                          ],
+                          "type": "number"
+                        },
+                        "data": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "deleted": {
+                              "enum": [
+                                true
+                              ],
+                              "type": "boolean"
+                            },
+                            "refresh_error": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "deleted"
+                          ],
+                          "type": "object"
+                        },
+                        "details": {},
+                        "msg": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "msg",
+                        "data",
+                        "request_id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorValidationFailed"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorAgentProfileNotFound"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorAgentProfileAlreadyExists"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorAgentProfileStale"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "tags": [
+          "agent-profiles"
+        ]
+      },
+      "get": {
+        "description": "Get a user-level custom agent profile for editing",
+        "operationId": "getAgentProfile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            0
+                          ],
+                          "type": "number"
+                        },
+                        "data": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "agent": {
+                              "$ref": "#/components/schemas/GetAgentProfilesResponseOkAgent"
+                            }
+                          },
+                          "required": [
+                            "agent"
+                          ],
+                          "type": "object"
+                        },
+                        "details": {},
+                        "msg": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "msg",
+                        "data",
+                        "request_id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorValidationFailed"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorAgentProfileNotFound"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorAgentProfileAlreadyExists"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorAgentProfileStale"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "tags": [
+          "agent-profiles"
+        ]
+      },
+      "put": {
+        "description": "Update or rename a user-level custom agent profile",
+        "operationId": "updateAgentProfile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "color": {
+                    "$ref": "#/components/schemas/PostAgentProfilesRequestColor"
+                  },
+                  "description": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "effort": {
+                    "$ref": "#/components/schemas/PostAgentProfilesRequestModel"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "etag": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "inject_agents_md": {
+                    "type": "boolean"
+                  },
+                  "model": {
+                    "$ref": "#/components/schemas/PostAgentProfilesRequestModel"
+                  },
+                  "new_name": {
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                    "type": "string"
+                  },
+                  "prompt": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "tools": {
+                    "$ref": "#/components/schemas/PostAgentProfilesRequestTools"
+                  }
+                },
+                "required": [
+                  "description",
+                  "prompt",
+                  "etag"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostAgentProfilesResponse"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "tags": [
+          "agent-profiles"
+        ]
+      }
+    },
+    "/api/v1/agent-profiles{refresh}": {
+      "post": {
+        "description": "Reload user-level agent profiles across loaded workspaces",
+        "operationId": "refreshAgentProfiles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "refresh",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "enum": [
+                        0
+                      ],
+                      "type": "number"
+                    },
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "refresh_error": {
+                          "type": "string"
+                        },
+                        "refreshed": {
+                          "enum": [
+                            true
+                          ],
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "refreshed"
+                      ],
+                      "type": "object"
+                    },
+                    "details": {},
+                    "msg": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "msg",
+                    "data",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "tags": [
+          "agent-profiles"
+        ]
+      }
+    },
     "/api/v1/auth": {
       "get": {
         "description": "Get server auth readiness snapshot",

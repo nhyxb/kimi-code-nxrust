@@ -606,7 +606,7 @@ export interface SubagentCreatedEvent {
   parent_agent_id: string;
   parent_tool_call_id: string;
   model?: string;
-  model_source?: 'inherited' | 'secondary_pool';
+  model_source?: 'inherited' | 'secondary_pool' | 'profile';
   caller_model?: string;
   pool_models?: string;
   pool_size?: number;
@@ -1764,9 +1764,9 @@ export const telemetryEventDefinitions = {
       agent_id: 'Child agent id',
       parent_agent_id: 'Parent (caller) agent id',
       parent_tool_call_id: "Tool call id of the launching call in the parent agent; '' when not launched from a tool call",
-      model: 'Model alias the subagent binds to (secondary-model choice or inherited caller model); omitted when no binding was resolved',
+      model: 'Model alias the subagent binds to (profile model, secondary-model choice or inherited caller model); omitted when no binding was resolved',
       model_source:
-        "How the bound model was chosen: 'inherited' = caller's own model (no pool, or follow_main via inherit), 'secondary_pool' = [secondary_model] pool pick; omitted when no binding resolution happened (e.g. resume)",
+        "How the bound model was chosen: 'inherited' = caller's own model (no pool, or follow_main via inherit), 'secondary_pool' = [secondary_model] pool pick, 'profile' = model fixed by the agent profile; omitted when no binding resolution happened (e.g. resume)",
       caller_model: "Caller agent's current model alias when the subagent was spawned",
       pool_models:
         "Comma-separated candidate aliases from [secondary_model] including 'inherit' when follow_main is enabled; empty string when no pool is configured",

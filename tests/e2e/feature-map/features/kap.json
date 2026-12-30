@@ -190,6 +190,10 @@
     {"id": "K190", "feature": "按 workspace:git 权限只读查询工作区或会话工作树的分支、HEAD 提交与变更文件状态", "surfaces": ["kap"], "risk": "P1", "sources": ["kap:POST /api/v1/plugins/{plugin_id}/workspace:git-status"], "tests": ["packages/kap-server/test/uiPlugins.test.ts"], "flag": "ui_plugins"},
     {"id": "K191", "feature": "调用指定已启用且已获 local-process 信任插件的私有本地 Node.js 后端导出方法并注入可信会话上下文", "surfaces": ["kap"], "risk": "P1", "sources": ["kap:POST /api/v1/plugins/{plugin_id}/backend:call"], "tests": ["packages/kap-server/test/plugins.test.ts"], "flag": "ui_plugins"},
     {"id": "K192", "feature": "按 providers:register 权限与网络白名单或 local-process 信任校验为已启用插件注册和注销内存动态模型源（支持 HTTP 与 ACP 执行器）", "surfaces": ["kap"], "risk": "P1", "sources": ["kap:POST /api/v1/plugins/{plugin_id}/providers", "kap:DELETE /api/v1/plugins/{plugin_id}/providers/{provider_id}"], "tests": ["packages/kap-server/test/pluginDynamicProvidersAndAcp.test.ts"], "flag": "ui_plugins"},
-    {"id": "K193", "feature": "列出本机可连接的 WSL 发行版及其状态与默认标记", "surfaces": ["kap"], "risk": "P1", "sources": ["kap:GET /api/v1/hosts:wsl-distros"], "tests": ["packages/kap-server/test/wslHosts.test.ts"]}
+    {"id": "K193", "feature": "列出本机可连接的 WSL 发行版及其状态与默认标记", "surfaces": ["kap"], "risk": "P1", "sources": ["kap:GET /api/v1/hosts:wsl-distros"], "tests": ["packages/kap-server/test/wslHosts.test.ts"]},
+    {"id": "K194", "feature": "列出用户级自定义子智能体配置文件", "surfaces": ["kap"], "risk": "P1", "sources": ["kap:GET /api/v1/agent-profiles"], "tests": ["packages/kap-server/test/agentProfiles.test.ts"]},
+    {"id": "K195", "feature": "创建用户级自定义子智能体", "surfaces": ["kap"], "risk": "P1", "sources": ["kap:POST /api/v1/agent-profiles"], "tests": ["packages/kap-server/test/agentProfiles.test.ts"]},
+    {"id": "K196", "feature": "读取、更新或删除用户级自定义子智能体", "surfaces": ["kap"], "risk": "P1", "sources": ["kap:GET /api/v1/agent-profiles/{name}", "kap:PUT /api/v1/agent-profiles/{name}", "kap:DELETE /api/v1/agent-profiles/{name}"], "tests": ["packages/kap-server/test/agentProfiles.test.ts"]},
+    {"id": "K197", "feature": "重新加载已加载工作区的用户级子智能体配置", "surfaces": ["kap"], "risk": "P2", "sources": ["kap:POST /api/v1/agent-profiles{refresh}"], "tests": ["packages/kap-server/test/agentProfiles.test.ts"]}
   ]
 }

@@ -11,6 +11,7 @@ import { okEnvelope } from '../envelope';
 import type { MetaFeature } from '../protocol/rest-meta';
 import type { ConversationService } from '../services/conversation/conversationService';
 import type { FeedbackProxyResolver } from '../services/feedback/feedbackService';
+import { registerAgentProfilesRoutes } from './agentProfiles';
 import { registerAuthRoute } from './auth';
 import { registerCapabilitiesRoutes } from './capabilities';
 import { registerClientConfigsRoutes } from './clientConfigs';
@@ -208,6 +209,10 @@ export async function registerApiV1Routes(
         { hostIdentity: opts.hostIdentity },
       );
       registerSkillsRoutes(apiV1 as unknown as Parameters<typeof registerSkillsRoutes>[0], core);
+      registerAgentProfilesRoutes(
+        apiV1 as unknown as Parameters<typeof registerAgentProfilesRoutes>[0],
+        core,
+      );
       registerCapabilitiesRoutes(
         apiV1 as unknown as Parameters<typeof registerCapabilitiesRoutes>[0],
         core,

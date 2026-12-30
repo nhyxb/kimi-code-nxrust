@@ -5,13 +5,14 @@
 > **Windows Rust 重构版（`desktop-win-rs`）· 已同步上游 `v1.8.1`**：本 Fork 在 [`apps/desktop-win-rs/`](./apps/desktop-win-rs/README.md) 中使用 **Rust + Tauri v2 + WebView2 + 原生 Win32 API（DWM Mica/Acrylic、Job Object、ConPTY、截屏枚举）** 重构了 Windows 桌面客户端（Release 可执行文件约 23 MiB，替代 250 MB+ Electron 运行时），并内置可热加载的 **「Prism Sonata（棱镜奏鸣曲）」** 主题包与 Kimi 娘五态陪伴挂件。
 >
 > **`v1.8.1` 更新**：
-> - 同步上游 `kimi-code-desktop@1.8.1` 及 `main` 后续更新，`window.kimiDesktop` IPC 契约 **173/173** 全部对齐（新增 `saveFile`、`openRemoteInApp`、`whenServerReachable`、`openPrPreviewWindow` 等能力），「帮我审批」「连接 WSL」「关闭上游遥测」等 Fork 增强全部保留。
+> - 同步上游 `kimi-code-desktop@1.8.1` 及 `main` 后续更新，`window.kimiDesktop` IPC 契约 **173/173** 全部对齐（新增 `saveFile`、`openRemoteInApp`、`whenServerReachable`、`openPrPreviewWindow` 等能力），「帮我审批」「连接 WSL」「关闭上游遥测」「子智能体管理」等 Fork 增强全部保留。
 > - **免安装 Node.js 的便携包**：打包时只下载一次官方 Node.js v24.16.0 并缓存，将 `node.exe` 直接放入 ZIP 根目录；用户解压后双击 `kimi-code-win-rs.exe` 即可使用，无需另装 Node.js。
 > - **内置 `winrs-theme-pack` 主题技能**：便携包自带 `skills/winrs-theme-pack/`，任意项目中可直接用 `/skill:winrs-theme-pack` 制作、校验与导出主题包。
 >
 > **`v1.8.0` 起核心增强**：
-> - **Codex 风格「帮我审批（Approve for me）」**：由 AI 模型自动评估工具与命令权限（默认继承当前会话模型，也可单独指定审批模型），支持桌面端权限菜单、**设置 → 智能体与会话**、CLI `--approve-for-me`，并自动同步至已连接的 WSL / SSH 远端主机。
-> - **ZCode 风格「连接 WSL」**：自动探测本机 WSL 发行版，一键创建 `wsl://` 主机桥接（`wsl.exe --exec` 免手动配置路径）并在原生 ConPTY 终端直连 WSL Linux Shell。
+> - **「帮我审批（Approve for me）」**：由 AI 模型评估工具与命令权限（默认继承当前会话模型，也可单独指定审批模型）；无法确认的操作会被直接拒绝并告知主智能体，由它尝试其他方案或稍后再向你请求授权。支持桌面端权限菜单、**设置 → 智能体与会话**、CLI `--approve-for-me`，并自动同步至已连接的 WSL / SSH 远端主机。
+> - **「连接 WSL」**：列出本机 WSL 发行版，在设置中添加到主机列表即可生成 `wsl://` 主机（`wsl.exe --exec` 自动探测 `kimi` 路径），并在原生 ConPTY 终端直连 WSL Linux Shell。
+> - **子智能体管理**：桌面端新增「子智能体」页面，管理本机 `~/.kimi-code/agents/*.md` 自定义 Agent：启用/停用、新建/编辑/删除，可配置颜色标记、模型与思考强度、可用工具、系统提示词及是否注入 `AGENTS.md`。
 > - **「关闭上游遥测」**：隐私设置一键即时生效，热停用后端、Electron/WinRS 壳与渲染层遥测上报。
 > - **可热加载 / 导入导出的主题包（Theme Packs）**：内置 Prism Sonata 已抽为标准主题包，支持目录文件改动实时热重载与 `.kimi-theme.zip` / `.json` 导入导出（详见 [`THEME_PACKS.md`](./apps/desktop-win-rs/THEME_PACKS.md)）。
 > - **真实内嵌 WebView2 子视图浏览器**：基于 Tauri v2 多 WebView `add_child` + 独立 `browser-profile` 隔离数据与 `ICoreWebView2` / CDP 完整能力。

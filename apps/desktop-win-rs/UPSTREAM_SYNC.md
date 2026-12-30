@@ -45,7 +45,7 @@
 ### 1. `autoReview` 配置与模型继承（`packages/agent-core-v2`）
 
 - `src/features/autoReview/autoReviewConfig.ts`、`configSection.ts`：新增 `inheritCurrentModel` 与 `model` 配置，默认继承当前会话模型。
-- `autoReviewGate.ts`、`review.ts`、`reviewService.ts`、`sessionReviewService.ts`：复核请求按配置解析模型；会话级复核复用同一继承逻辑，并允许单独指定审批模型。
+- `autoReviewGate.ts`、`review.ts`、`reviewService.ts`、`sessionReviewService.ts`：复核请求按配置解析模型；会话级复核复用同一继承逻辑，并允许单独指定审批模型。Fork 将复核结果收敛为「允许则执行，其余情况一律直接拒绝」：需要人工判断（`escalate`）、复核失败、超时或服务不可用时不再弹出审批卡片，而是把原因返回给主智能体，并提示它尝试其他方案，或先做完其余可执行任务，最后再向用户请求授权（`test/agent/toolApproval/toolPermissions.test.ts` 同步覆盖）。
 - `test/features/autoReview/autoReview.test.ts`：覆盖继承与显式模型两条路径。
 - 关联：`packages/agent-core-v2/src/kap/protocol/rest-config.ts`（1.8.1 起协议 schema 迁入上游包，Fork 在此保留 `auto_review` 字段，`packages/kap-server/src/protocol/rest-config.ts` 仅做 re-export）、`src/routes/config.ts` 让 `auto_review` 可通过 REST 读取与局部合并更新。
 
@@ -76,6 +76,15 @@
 - `packages/agent-core-v2/src/features/skill/catalog/projectSkills.ts`、`src/features/skill/project/extraFileSkillSource.ts`：统一通过 `resolveExtraSkillDirs()` 读取额外技能目录，确保技能列表与活跃会话都能发现随包技能。
 - `apps/desktop-win-rs/sidecar/kap-host.ts`：启动时在 Sidecar 同级 `skills/winrs-theme-pack/SKILL.md`、上级 `skills/` 或开发态仓库 `.agents/skills/` 中解析内置技能根，并写入 `KIMI_CODE_EXTRA_SKILL_DIRS` 传给 `startServer`。
 - `apps/desktop-win-rs/tools/package-release.mjs`：便携 ZIP 内置 `skills/winrs-theme-pack/`（含 `references/`），并校验 `SKILL.md` 与 `validate-pack.mjs` 存在；技能以真实磁盘目录呈现，因此模型可直接按 `${KIMI_SKILL_DIR}/references/validate-pack.mjs` 执行校验脚本。
+
+### 6. 子智能体管理（用户级自定义 Agent 配置）
+
+- `packages/agent-core-v2/src/project/projectAgentProfileLoader/internal/`（`types.ts`、`agentFile.ts`、`agentProfileFromFile.ts`）：Agent 文件 Frontmatter 新增可选字段 `color`、`model`、`effort`、`injectAgentsMd`、`enabled`；`enabled: false` 的文件在 `profilesFromDiscovery` 中被跳过，`injectAgentsMd: false` 时 `agentsMdContextReminder` / `agentsMdReminderService` 跳过该 Agent 的 `AGENTS.md` 注入。
+- `src/features/subagent/session/subagentService.ts`、`configSection.ts`：`planSpawn` 优先使用 Agent 文件里固定的 `model` / `effort`（`SubagentModelSource` 增加 `'profile'`），未设置时沿用 `[secondary_model]` 模型池或继承调用方模型。
+- `src/app/agentProfileManagement/`（新增）与 `src/app/composition/modules/profile.ts`：`IUserAgentProfileManagementService` 提供用户级 Agent 文件的列表、读取、创建、更新、删除与刷新（保存后重载已加载工作区的用户档案）。
+- `src/kap/protocol/rest-agent-profile.ts` 与 `src/kap/protocol/error-codes.ts`：新增 `GET /api/v1/agent-profiles`、`POST /api/v1/agent-profiles`、`GET/PUT/DELETE /api/v1/agent-profiles/{name}`、`POST /api/v1/agent-profiles:refresh` 及 `AGENT_PROFILE_NOT_FOUND` / `AGENT_PROFILE_ALREADY_EXISTS` / `AGENT_PROFILE_STALE` 错误码。
+- `packages/kap-server/src/routes/agentProfiles.ts`（新增，注册于 `registerApiV1Routes.ts`）与 `packages/kap-server/test/agentProfiles.test.ts`：REST 路由与接口测试；KAP 契约由 `pnpm qa:refresh schema` 更新。
+- 桌面渲染层：`features/subagents/SubagentsView.vue`、`features/subagents/useAgentProfiles.ts`（新增），`client/composables/useSubagentsNavigation.ts`、`core/lib/sessionRoute.ts`（`/subagents` 主视图）、`components/Sidebar.vue` 入口、`App.vue` 挂载、`core/api/daemon/client.ts` / `core/api/types.ts` / `core/api/hostRouting.ts` / `client/testing/fakeKimiWebApi.ts`、`i18n/locales/{en,zh}/subagents.ts`。
 
 ## 标准同步流程
 

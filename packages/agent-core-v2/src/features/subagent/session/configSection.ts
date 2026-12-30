@@ -346,9 +346,43 @@ export function assertModelSupportsConfiguredEffort(
   );
 }
 
-export type SubagentModelSource = 'inherited' | 'secondary_pool';
+export type SubagentModelSource = 'inherited' | 'secondary_pool' | 'profile';
 
-type SubagentBinding = { model: string; thinking: string; modelSource: SubagentModelSource };
+export type SubagentBinding = { model: string; thinking: string; modelSource: SubagentModelSource };
+
+export function resolveProfileModelBinding(
+  modelCatalog: IProviderCatalogService,
+  own: { modelAlias: string; thinkingLevel: string },
+  profile: { readonly name?: string; readonly model?: string; readonly effort?: string },
+): SubagentBinding | undefined {
+  if (profile.model === undefined) return undefined;
+  let model: Model;
+  try {
+    model = modelCatalog.get(profile.model);
+  } catch (error) {
+    throw wrapSubagentModelError(error, profile.model, own.modelAlias);
+  }
+  if (profile.effort !== undefined) {
+    assertModelSupportsConfiguredEffort(
+      {
+        section: 'agentProfile',
+        field: 'effort',
+        key: `agent profile "${profile.name ?? profile.model}" effort`,
+      },
+      profile.effort,
+      profile.model,
+      model,
+    );
+  }
+  return {
+    model: profile.model,
+    thinking: resolvePoolEntryThinking(
+      { description: '', ...(profile.effort === undefined ? {} : { effort: profile.effort }) },
+      model.spec,
+    ),
+    modelSource: 'profile',
+  };
+}
 
 export function resolveSubagentBinding(
   config: IConfigService,

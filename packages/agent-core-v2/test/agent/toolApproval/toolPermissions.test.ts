@@ -284,8 +284,8 @@ describe('auto review', () => {
     expect(reviews).toBe(1);
   });
 
-  const narrower = 'Do not retry it or work around the review; continue without this action if possible, or end your reply by stating the exact action and its target and asking the user to confirm.';
-  const blocked = 'High-risk actions cannot be authorized through Auto Review. Do not retry it or work around the review; tell the user it was blocked.';
+  const narrower = 'Do not retry it or work around the review; try another approach, or finish the other tasks you can still do first; then, in your reply, state the exact action and its target and ask the user for authorization.';
+  const blocked = 'High-risk actions cannot be authorized through Auto Review. Do not retry it or work around the review; try another approach or finish the other tasks you can still do first, then tell the user it was blocked and ask for authorization.';
   it.each([
     ['yolo', 'low', narrower],
     ['yolo', 'medium', narrower],
@@ -304,78 +304,53 @@ describe('auto review', () => {
   });
 
   const escalation = verdict('escalate', 'medium', 'The scope is unclear.');
-  const detail = 'Auto Review had escalated this action for confirmation (medium risk): The scope is unclear.';
-  it('asks the user about an unclear command and shows why', async () => {
+  it('denies an unclear command and tells the model to continue without it', async () => {
     enable();
     const { ran, asked, decisions } = await attempt(bash(UNREVIEWED_COMMAND), { mode: 'yolo', review: escalation, answer: approved });
-    expect(asked).toMatchObject({ approvalDetail: { outcome: 'escalated', risk: 'medium', reason: 'The scope is unclear.' } });
-    expect(ran).toBe(true);
-    expect(decisions).toEqual([expect.objectContaining({ decision: 'ask', review_risk: 'medium' })]);
-  });
-
-  it.each([
-    [{ decision: 'rejected' }, 'because the user rejected the approval request.'],
-    [{ decision: 'rejected', feedback: 'Only delete generated/.' }, 'because the user rejected the approval request. User feedback: Only delete generated/.'],
-    [{ decision: 'cancelled' }, 'because the approval request was cancelled.'],
-  ] satisfies [Answer, string][])('explains an unclear command the user did not approve (%o)', async (answer, cause) => {
-    enable();
-    const { result, ran } = await attempt(bash(UNREVIEWED_COMMAND), { mode: 'yolo', review: escalation, answer });
     expect(ran).toBe(false);
-    expect(result).toContain(`Tool "Bash" was not run ${cause}\n${detail}`);
+    expect(asked).toBeUndefined();
+    expect(decisions).toEqual([expect.objectContaining({ policy_name: 'auto-review', decision: 'deny', review_risk: 'medium' })]);
   });
 
   it.each([
-    ['in Never Ask mode', 'auto', false],
-    ['when nobody can answer', 'yolo', true],
-  ] as const)('does not run an unclear command %s', async (_, mode, nonInteractive) => {
+    ['yolo', false],
+    ['yolo', true],
+    ['auto', false],
+    ['auto', true],
+  ] as const)('lets the model retry another approach or finish the rest first after an escalation (%s nonInteractive=%s)', async (mode, nonInteractive) => {
     enable();
     const { result, ran, asked } = await attempt(bash(UNREVIEWED_COMMAND), { mode, nonInteractive, review: escalation });
     expect(ran).toBe(false);
     expect(asked).toBeUndefined();
-    expect(result).toContain('Auto Review did not auto-run tool "Bash" because user authorization is ambiguous. The scope is unclear. Do not retry the same broad or irreversible action. Prefer a reversible or narrower alternative and continue autonomously; only stop to ask the user in your reply if this exact action and target are strictly required.');
+    expect(result).toContain('Auto Review did not auto-run tool "Bash" because user authorization is ambiguous. The scope is unclear. Do not retry the same broad or irreversible action. Try another approach, or finish the other tasks you can still do first; then, in your reply, state the exact action and its target and ask the user for authorization.');
   });
 
-  it('leaves the call to the usual rules when the service cannot be reached', async () => {
+  it('denies the call and tells the model when the review service cannot be reached', async () => {
     enable();
-    const { asked, decisions } = await attempt(bash(DANGEROUS_COMMAND), {
+    const { result, ran, asked, decisions } = await attempt(bash(DANGEROUS_COMMAND), {
       mode: 'yolo', review: httpError(400, { message: 'Bad request.' }), answer: approved,
     });
-    expect(asked?.['approvalDetail']).toBeUndefined();
-    expect(decisions).toEqual([expect.objectContaining({ policy_name: 'dangerous-command-ask', decision: 'ask' })]);
+    expect(ran).toBe(false);
+    expect(asked).toBeUndefined();
+    expect(result).toContain('Auto Review could not complete; the tool was not executed: Bad request.');
+    expect(result).toContain('Try another approach, or finish the other tasks you can still do first');
+    expect(decisions).toEqual([expect.objectContaining({ policy_name: 'auto-review', decision: 'deny', review_error: true })]);
   });
 
   describe('that fails', () => {
     const failure = httpError(401, { message: 'The key expired.' });
 
-    it('falls back to asking the user', async () => {
-      enable();
-      const { ran, asked, decisions } = await attempt(bash(UNREVIEWED_COMMAND), { mode: 'yolo', review: failure, answer: approved });
-      expect(asked).toMatchObject({ approvalDetail: { outcome: 'failed', reason: expect.stringContaining('The key expired.') } });
-      expect(ran).toBe(true);
-      expect(decisions).toEqual([expect.objectContaining({ decision: 'ask', review_error: true })]);
-    });
-
     it.each([
-      [{ decision: 'rejected', feedback: 'Wait.' }, 'the user rejected the approval request', ' Reason: Wait.'],
-      [{ decision: 'cancelled' }, 'the approval request was cancelled', ''],
-    ] satisfies [Answer, string, string][])('explains a command the user did not approve (%o)', async (answer, cause, feedback) => {
-      enable();
-      const { result, ran } = await attempt(bash(UNREVIEWED_COMMAND), { mode: 'yolo', review: failure, answer });
-      expect(ran).toBe(false);
-      expect(result).toContain(`Tool "Bash" was not run because ${cause} (Auto Review failed: `);
-      expect(result).toMatch(new RegExp(`The key expired\\..*\\)\\.${feedback}$`, 's'));
-    });
-
-    it.each([
+      ['in Ask When Needed mode', 'yolo', false],
       ['in Never Ask mode', 'auto', false],
       ['when nobody can answer', 'yolo', true],
-    ] as const)('does not run the command %s and asks the model to say so', async (_, mode, nonInteractive) => {
+    ] as const)('does not run the command %s and tells the model to ask the user later', async (_, mode, nonInteractive) => {
       enable();
       const { result, ran, asked, decisions } = await attempt(bash(DANGEROUS_COMMAND), { mode, nonInteractive, review: failure });
       expect(ran).toBe(false);
       expect(asked).toBeUndefined();
       expect(result).toMatch(/Auto Review could not complete; the tool was not executed: .*The key expired\./);
-      expect(result).toContain('inform the user in your response that Auto Review failed and include this reason.');
+      expect(result).toContain('Try another approach, or finish the other tasks you can still do first; then, in your reply, tell the user that Auto Review failed, include this reason, and ask the user for authorization.');
       expect(decisions).toEqual([expect.objectContaining({ review_error: true, dangerous_command: 'rm -rf' })]);
     });
   });

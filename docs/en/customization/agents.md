@@ -53,6 +53,8 @@ If you need a particular type of tool to be permanently unavailable inside sub-a
 
 Beyond the three built-in sub-agents, you can define your own agents as Markdown files. Each file describes one agent: the frontmatter (YAML metadata at the top of the file) declares its name, description, and tool access, and the file body is its system prompt. The main Agent discovers custom agents automatically alongside the built-in ones, so they can be delegated to as sub-agents. They can also be selected as the main Agent at startup.
 
+The Windows desktop (WinRS) sidebar includes a **Subagents** page (`/subagents`) for managing user-level custom agent files under `~/.kimi-code/agents/`: search, enable/disable, delete, and edit the name, color badge, model and thinking effort, description, available tools, system prompt, and **Inject AGENTS.md**.
+
 ### Agent Locations
 
 Kimi Code CLI discovers agent files by scope; more specific scopes take higher priority: **Explicit (`--agent-file`) > Project > Extra > User > Plugin > Built-in**. When two files define the same `name`, the higher-priority scope wins. Each directory is scanned recursively for `.md` files.
@@ -118,6 +120,11 @@ Frontmatter fields:
 | `tools` | no | Tool allowlist (`Read`, `Bash`); MCP tools match as globs (`mcp__github__*`). YAML list or comma-separated string; omit or use a lone `*` to allow all tools, `tools: []` disables all tools |
 | `disallowedTools` | no | Denylist with the same syntax and matching rules, applied after `tools` |
 | `subagents` | no | Sub-agent allowlist, same syntax as `tools`. Omit to inherit the built-in default (`coder`, `explore`, `plan`); a lone `*` allows every type. The main agent's effective list also includes every discovered custom agent |
+| `color` | no | Color badge used by the desktop subagent list: `orange`, `red`, `green`, `teal`, `blue`, `purple`, `pink`, or `gray` |
+| `model` | no | Model alias this agent is fixed to; when omitted, it follows the `[secondary_model]` pool or inherits the caller's model |
+| `effort` | no | Fixed thinking effort for this agent; must be supported by `model` |
+| `injectAgentsMd` | no | Defaults to `true`; set to `false` to skip the `AGENTS.md` context reminder for this agent |
+| `enabled` | no | Defaults to `true`; set to `false` to skip this agent file during discovery |
 
 Built-in and user tools match by exact, case-sensitive name; entries starting with `mcp__` match MCP tools as globs. Three entry shapes never match anything and are reported with a warning when the profile takes effect:
 
@@ -127,7 +134,7 @@ Built-in and user tools match by exact, case-sensitive name; entries starting wi
 
 The body is the agent's system prompt. Only `${base_prompt}` is substituted: it embeds the effective default system prompt (the built-in default, or your `SYSTEM.md` override when present), so a file can wrap the default behavior instead of replacing it. Every other `${...}` placeholder (such as `${cwd}` or `${skills}`) stays verbatim, and a bare `$` is never special. Runtime context such as environment details, `AGENTS.md` content, the Skills catalog, plugin instructions, and organization instructions is delivered separately as `<system-reminder>` messages, not through template variables. See the [SYSTEM.md section](#overriding-the-main-agents-system-prompt-with-systemmd) for the variable table.
 
-Unknown fields are ignored, so newer files stay readable by older versions. Fields from other agent tools (such as Claude Code's `model` or OpenCode's `mode`) are ignored the same way, the comma-separated `tools` form keeps Claude Code-style agent files loadable, and a missing `name` falls back to the file name so OpenCode-style files load too. A minimal file with `description` and a body works across tools.
+Unknown fields are ignored, so newer files stay readable by older versions. Proprietary fields from other agent tools such as OpenCode's `mode` are ignored the same way, the comma-separated `tools` form keeps Claude Code-style agent files loadable, and a missing `name` falls back to the file name so OpenCode-style files load too. A minimal file with `description` and a body works across tools.
 
 A file with invalid content discovered in a directory is skipped with a warning and does not affect other files. A file passed explicitly via `--agent-file` must be valid, otherwise the CLI reports the error and exits.
 

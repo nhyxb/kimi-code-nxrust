@@ -27,6 +27,7 @@ export default {
       { text: '主题工坊', link: '/themes' },
       { text: 'Kimi 娘', link: '/companion' },
       { text: '自动审批', link: '/approval' },
+      { text: '子智能体', link: '/subagents' },
       { text: '内置浏览器', link: '/browser' },
       { text: '上游同步机制', link: '/upstream' },
     ],

@@ -11,7 +11,7 @@ export default {
   permissionManualDesc: '仅自动读取，其余操作逐一向你确认',
   permissionAutoDesc: '所有操作和判断自动完成；只有计划模式下的计划仍会等你审阅',
   permissionYoloDesc: '自动完成常规修改和命令；高危操作、提问和计划仍会问你',
-  permissionApproveForMeDesc: '模仿 Codex 自动审批：由 AI 模型自动评估工具权限（默认继承当前模型），高危操作仍会向你确认',
+  permissionApproveForMeDesc: '由 AI 模型审核工具与命令权限（默认继承当前模型）；无法确认的操作会被直接拒绝并告知主智能体，由它尝试其他方案或稍后再向你请求授权',
   planLabel: '计划',
   planOff: '关',
   planTooltip: '切换计划模式（先调研再修改）',

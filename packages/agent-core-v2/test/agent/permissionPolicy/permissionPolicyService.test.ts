@@ -1042,7 +1042,10 @@ describe('AgentPermissionPolicyService chain', () => {
 
     const review = vi.fn<IAutoReviewService['review']>(async () => ({ decision: 'failed', kind: 'unavailable', failureReason: 'deadline', reason: 'timeout' }));
     const reviewer = createAutoReviewReviewer(ix.get(IFlagService), ix.get(IAgentPermissionModeService), service(), { review });
-    expect(await reviewer(context, evaluation)).toBeUndefined();
+    expect(await reviewer(context, evaluation)).toMatchObject({
+      policyName: 'auto-review',
+      result: { kind: 'deny' },
+    });
     expect(review).toHaveBeenCalledWith(expect.anything(), 'dangerous-command-ask');
   });
 

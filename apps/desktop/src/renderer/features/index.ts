@@ -152,6 +152,7 @@ export { default as ProviderBrandIcon } from './settings/ProviderBrandIcon.vue';
 export { default as ProviderForm } from './settings/ProviderForm.vue';
 export { default as ProvidersPanel } from './settings/ProvidersPanel.vue';
 export { default as ExtensionsView } from './plugins/ExtensionsView.vue';
+export { default as SubagentsView } from './subagents/SubagentsView.vue';
 export { default as PluginsScopeMenu } from './plugins/PluginsScopeMenu.vue';
 export { default as AddPluginDialog } from './plugins/AddPluginDialog.vue';
 export { default as InstalledPlugins } from './plugins/InstalledPlugins.vue';

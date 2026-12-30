@@ -2,6 +2,8 @@ import { CoreErrors } from '#/_base/errors/codes';
 import { Error2 } from '#/_base/errors/errors';
 import { FrontmatterError, parseFrontmatter } from '#/_base/text/frontmatter';
 
+import { AGENT_PROFILE_COLORS, type AgentProfileColor } from '#/kap/protocol/rest-agent-profile';
+
 import type { AgentFileDefinition, AgentFileSource } from './types';
 
 export class AgentFileParseError extends Error2 {
@@ -80,6 +82,15 @@ export function parseAgentFileText(options: ParseAgentFileOptions): AgentFileDef
   );
   const rawSubagents = parseStringList(frontmatter['subagents'], 'subagents', options.path);
   const subagents = rawSubagents;
+  const color = parseColor(frontmatter['color'], options.path);
+  const model = nonEmptyString(frontmatter['model']);
+  const effort = nonEmptyString(frontmatter['effort']);
+  const injectAgentsMd = parseOptionalBoolean(
+    frontmatter['injectAgentsMd'],
+    'injectAgentsMd',
+    options.path,
+  );
+  const enabled = parseOptionalBoolean(frontmatter['enabled'], 'enabled', options.path);
 
   const prompt = parsed.body.trim();
   if (prompt.length === 0) {
@@ -94,6 +105,11 @@ export function parseAgentFileText(options: ParseAgentFileOptions): AgentFileDef
     tools,
     disallowedTools,
     subagents,
+    ...(color === undefined ? {} : { color }),
+    ...(model === undefined ? {} : { model }),
+    ...(effort === undefined ? {} : { effort }),
+    ...(injectAgentsMd === undefined ? {} : { injectAgentsMd }),
+    ...(enabled === undefined ? {} : { enabled }),
     prompt,
     path: options.path,
     source: options.source,
@@ -106,6 +122,28 @@ function parseBoolean(value: unknown, field: string, filePath: string): boolean 
   throw new AgentFileParseError(
     `Frontmatter field "${field}" in ${filePath} must be a boolean`,
   );
+}
+
+function parseOptionalBoolean(
+  value: unknown,
+  field: string,
+  filePath: string,
+): boolean | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value === 'boolean') return value;
+  throw new AgentFileParseError(
+    `Frontmatter field "${field}" in ${filePath} must be a boolean`,
+  );
+}
+
+function parseColor(value: unknown, filePath: string): AgentProfileColor | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'string' || !(AGENT_PROFILE_COLORS as readonly string[]).includes(value.trim())) {
+    throw new AgentFileParseError(
+      `Frontmatter field "color" in ${filePath} must be one of: ${AGENT_PROFILE_COLORS.join(', ')}`,
+    );
+  }
+  return value.trim() as AgentProfileColor;
 }
 
 function parseStringList(

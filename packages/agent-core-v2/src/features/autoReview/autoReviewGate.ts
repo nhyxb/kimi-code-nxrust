@@ -50,10 +50,7 @@ export function createAutoReviewReviewer(
       return undefined;
     }
     const review = await reviewService.review(context, askEval.policyName);
-    if (review.decision === 'failed' && review.kind === 'unavailable') {
-      return undefined;
-    }
-    return resolveAutoReview(context, evaluation, askEval.result, review, mode);
+    return resolveAutoReview(context, evaluation, askEval.result, review);
   };
 }
 
@@ -68,7 +65,6 @@ export function resolveAutoReview(
   evaluation: PermissionPolicyEvaluation,
   baseAsk: AskPolicyResult,
   review: AutoReviewOutcome,
-  mode: PermissionMode,
 ): PermissionPolicyEvaluation {
   if (review.decision === 'allow') {
     return {
@@ -80,10 +76,7 @@ export function resolveAutoReview(
       },
     };
   }
-  if (review.decision === 'deny' || mode === 'auto') {
-    return { policyName: AUTO_REVIEW_ORIGIN, result: denial(context, review, baseAsk.reason) };
-  }
-  return { policyName: AUTO_REVIEW_ORIGIN, result: fallbackAsk(context, review, baseAsk) };
+  return { policyName: AUTO_REVIEW_ORIGIN, result: denial(context, review, baseAsk.reason) };
 }
 
 function denial(
@@ -94,7 +87,7 @@ function denial(
   if (review.decision === 'failed') {
     return {
       kind: 'deny',
-      message: `Auto Review could not complete; the tool was not executed: ${review.reason} Do not retry the same action or attempt to fix the review configuration yourself; inform the user in your response that Auto Review failed and include this reason.`,
+      message: `Auto Review could not complete; the tool was not executed: ${review.reason} Do not retry the same action or attempt to fix the review configuration yourself. Try another approach, or finish the other tasks you can still do first; then, in your reply, tell the user that Auto Review failed, include this reason, and ask the user for authorization.`,
       reason: { ...baseReason, review_error: true },
     };
   }
@@ -102,53 +95,16 @@ function denial(
   if (review.decision === 'escalate') {
     return {
       kind: 'deny',
-      message: `Auto Review did not auto-run tool "${context.toolCall.name}" because user authorization is ambiguous.${suffix} Do not retry the same broad or irreversible action. Prefer a reversible or narrower alternative and continue autonomously; only stop to ask the user in your reply if this exact action and target are strictly required.`,
+      message: `Auto Review did not auto-run tool "${context.toolCall.name}" because user authorization is ambiguous.${suffix} Do not retry the same broad or irreversible action. Try another approach, or finish the other tasks you can still do first; then, in your reply, state the exact action and its target and ask the user for authorization.`,
       reason: { ...baseReason, review_risk: review.risk },
     };
   }
   const guidance = review.risk === 'high'
-    ? 'High-risk actions cannot be authorized through Auto Review. Do not retry it or work around the review; tell the user it was blocked.'
-    : 'Do not retry it or work around the review; continue without this action if possible, or end your reply by stating the exact action and its target and asking the user to confirm.';
+    ? 'High-risk actions cannot be authorized through Auto Review. Do not retry it or work around the review; try another approach or finish the other tasks you can still do first, then tell the user it was blocked and ask for authorization.'
+    : 'Do not retry it or work around the review; try another approach, or finish the other tasks you can still do first; then, in your reply, state the exact action and its target and ask the user for authorization.';
   return {
     kind: 'deny',
     message: `Auto Review denied tool "${context.toolCall.name}"; it was not executed.${suffix} ${guidance}`,
     reason: { ...baseReason, review_risk: review.risk },
   };
-}
-
-function fallbackAsk(
-  context: PermissionPolicyContext,
-  review: Extract<AutoReviewOutcome, { readonly decision: 'escalate' | 'failed' }>,
-  baseAsk: AskPolicyResult,
-): AskPolicyResult {
-  const isFailed = review.decision === 'failed';
-  const reviewReason = review.reason ?? 'The reviewer did not provide a reason.';
-  return {
-    ...baseAsk,
-    kind: 'ask',
-    reason: isFailed
-      ? { ...baseAsk.reason, review_error: true }
-      : { ...baseAsk.reason, review_risk: review.risk },
-    approvalDetail: isFailed
-      ? { outcome: 'failed', reason: review.reason }
-      : { outcome: 'escalated', risk: review.risk, reason: reviewReason },
-    resolveNonInteractive: () => denial(context, review, baseAsk.reason),
-    resolveApproval: (response) => {
-      if (response.decision === 'approved') return baseAsk.resolveApproval?.(response);
-      const cause = response.decision === 'cancelled'
-        ? 'the approval request was cancelled'
-        : 'the user rejected the approval request';
-      const detail = isFailed
-        ? ` (Auto Review failed: ${review.reason}).${feedbackSuffix(response.feedback)}`
-        : `.${response.feedback !== undefined && response.feedback.length > 0 ? ` User feedback: ${response.feedback}` : ''}\nAuto Review had escalated this action for confirmation (${review.risk} risk): ${reviewReason}`;
-      return {
-        kind: 'deny',
-        message: `Tool "${context.toolCall.name}" was not run because ${cause}${detail}`,
-      };
-    },
-  };
-}
-
-function feedbackSuffix(feedback: string | undefined): string {
-  return feedback !== undefined && feedback.length > 0 ? ` Reason: ${feedback}` : '';
 }

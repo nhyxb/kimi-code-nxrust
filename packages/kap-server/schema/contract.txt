@@ -1,6 +1,22 @@
 # Field-level summary of the published KAP contract, one line per field, generated from openapi.json and asyncapi.json.
 # Review contract changes here first; the JSON files keep details this summary leaves out, such as descriptions.
 # "shape <hash>" names a schema used in many places; its fields are listed once at the end.
+DELETE /api/v1/agent-profiles/{name} param path:name: string pattern="^[a-z0-9]+(?:-[a-z0-9]+)*$"
+DELETE /api/v1/agent-profiles/{name} param query:etag: string minLength=1
+DELETE /api/v1/agent-profiles/{name} response 200: oneOf
+DELETE /api/v1/agent-profiles/{name} response 200<code=0>.code: enum 0
+DELETE /api/v1/agent-profiles/{name} response 200<code=0>.data.deleted: enum true
+DELETE /api/v1/agent-profiles/{name} response 200<code=0>.data.refresh_error: string optional
+DELETE /api/v1/agent-profiles/{name} response 200<code=0>.data: object closed
+DELETE /api/v1/agent-profiles/{name} response 200<code=0>.details: any optional
+DELETE /api/v1/agent-profiles/{name} response 200<code=0>.msg: string
+DELETE /api/v1/agent-profiles/{name} response 200<code=0>.request_id: string
+DELETE /api/v1/agent-profiles/{name} response 200<code=0>: object closed
+DELETE /api/v1/agent-profiles/{name} response 200<code=40001>: shape a642160a
+DELETE /api/v1/agent-profiles/{name} response 200<code=40424>: shape e27efb54
+DELETE /api/v1/agent-profiles/{name} response 200<code=40948>: shape 58732f86
+DELETE /api/v1/agent-profiles/{name} response 200<code=40949>: shape 5bba70cb
+DELETE /api/v1/agent-profiles/{name}: operation
 DELETE /api/v1/files/{file_id} param path:file_id: string minLength=1
 DELETE /api/v1/files/{file_id} response 200.code: enum 0
 DELETE /api/v1/files/{file_id} response 200.data.deleted: enum true
@@ -92,6 +108,44 @@ DELETE /api/v1/workspaces/{workspace_id} response 200<code=0>: object closed
 DELETE /api/v1/workspaces/{workspace_id} response 200<code=40001>: shape d4845858
 DELETE /api/v1/workspaces/{workspace_id} response 200<code=40410>: shape 3fb7704d
 DELETE /api/v1/workspaces/{workspace_id}: operation
+GET /api/v1/agent-profiles response 200.code: enum 0
+GET /api/v1/agent-profiles response 200.data.agents: array
+GET /api/v1/agent-profiles response 200.data.agents[].color: enum "blue"|"gray"|"green"|"orange"|"pink"|"purple"|"red"|"teal" optional
+GET /api/v1/agent-profiles response 200.data.agents[].description: string
+GET /api/v1/agent-profiles response 200.data.agents[].effort: string optional
+GET /api/v1/agent-profiles response 200.data.agents[].enabled: boolean
+GET /api/v1/agent-profiles response 200.data.agents[].inject_agents_md: boolean
+GET /api/v1/agent-profiles response 200.data.agents[].model: string optional
+GET /api/v1/agent-profiles response 200.data.agents[].name: string
+GET /api/v1/agent-profiles response 200.data.agents[].path: string
+GET /api/v1/agent-profiles response 200.data.agents[].tools: array nullable
+GET /api/v1/agent-profiles response 200.data.agents[].tools[]: string
+GET /api/v1/agent-profiles response 200.data.agents[]: object closed
+GET /api/v1/agent-profiles response 200.data.root: string
+GET /api/v1/agent-profiles response 200.data.skipped: array
+GET /api/v1/agent-profiles response 200.data.skipped[].path: string
+GET /api/v1/agent-profiles response 200.data.skipped[].reason: string
+GET /api/v1/agent-profiles response 200.data.skipped[]: object closed
+GET /api/v1/agent-profiles response 200.data: object closed
+GET /api/v1/agent-profiles response 200.details: any optional
+GET /api/v1/agent-profiles response 200.msg: string
+GET /api/v1/agent-profiles response 200.request_id: string
+GET /api/v1/agent-profiles response 200: object closed
+GET /api/v1/agent-profiles/{name} param path:name: string pattern="^[a-z0-9]+(?:-[a-z0-9]+)*$"
+GET /api/v1/agent-profiles/{name} response 200: oneOf
+GET /api/v1/agent-profiles/{name} response 200<code=0>.code: enum 0
+GET /api/v1/agent-profiles/{name} response 200<code=0>.data.agent: shape 32d3fcc6
+GET /api/v1/agent-profiles/{name} response 200<code=0>.data: object closed
+GET /api/v1/agent-profiles/{name} response 200<code=0>.details: any optional
+GET /api/v1/agent-profiles/{name} response 200<code=0>.msg: string
+GET /api/v1/agent-profiles/{name} response 200<code=0>.request_id: string
+GET /api/v1/agent-profiles/{name} response 200<code=0>: object closed
+GET /api/v1/agent-profiles/{name} response 200<code=40001>: shape a642160a
+GET /api/v1/agent-profiles/{name} response 200<code=40424>: shape e27efb54
+GET /api/v1/agent-profiles/{name} response 200<code=40948>: shape 58732f86
+GET /api/v1/agent-profiles/{name} response 200<code=40949>: shape 5bba70cb
+GET /api/v1/agent-profiles/{name}: operation
+GET /api/v1/agent-profiles: operation
 GET /api/v1/auth response 200.code: enum 0
 GET /api/v1/auth response 200.data.managed_provider.name: string minLength=1
 GET /api/v1/auth response 200.data.managed_provider.status: enum "authenticated"|"expired"|"revoked"|"unauthenticated"
@@ -2057,6 +2111,49 @@ PATCH /api/v1/workspaces/{workspace_id} response 200<code=40006>: object closed
 PATCH /api/v1/workspaces/{workspace_id} response 200<code=40409>: shape 197643f0
 PATCH /api/v1/workspaces/{workspace_id} response 200<code=40410>: shape 3fb7704d
 PATCH /api/v1/workspaces/{workspace_id}: operation
+POST /api/v1/agent-profiles request.color: anyOf optional
+POST /api/v1/agent-profiles request.color<#0>: enum "blue"|"gray"|"green"|"orange"|"pink"|"purple"|"red"|"teal"
+POST /api/v1/agent-profiles request.color<#1>: null
+POST /api/v1/agent-profiles request.description: string minLength=1
+POST /api/v1/agent-profiles request.effort: anyOf optional
+POST /api/v1/agent-profiles request.effort<#0>: string minLength=1
+POST /api/v1/agent-profiles request.effort<#1>: null
+POST /api/v1/agent-profiles request.enabled: boolean optional
+POST /api/v1/agent-profiles request.inject_agents_md: boolean optional
+POST /api/v1/agent-profiles request.model: anyOf optional
+POST /api/v1/agent-profiles request.model<#0>: string minLength=1
+POST /api/v1/agent-profiles request.model<#1>: null
+POST /api/v1/agent-profiles request.name: string pattern="^[a-z0-9]+(?:-[a-z0-9]+)*$"
+POST /api/v1/agent-profiles request.prompt: string minLength=1
+POST /api/v1/agent-profiles request.tools: anyOf optional
+POST /api/v1/agent-profiles request.tools<#0>: array
+POST /api/v1/agent-profiles request.tools<#0>[]: string minLength=1
+POST /api/v1/agent-profiles request.tools<#1>: null
+POST /api/v1/agent-profiles request: object closed
+POST /api/v1/agent-profiles response 200: oneOf
+POST /api/v1/agent-profiles response 200<code=0>.code: enum 0
+POST /api/v1/agent-profiles response 200<code=0>.data.agent: shape 32d3fcc6
+POST /api/v1/agent-profiles response 200<code=0>.data.refresh_error: string optional
+POST /api/v1/agent-profiles response 200<code=0>.data: object closed
+POST /api/v1/agent-profiles response 200<code=0>.details: any optional
+POST /api/v1/agent-profiles response 200<code=0>.msg: string
+POST /api/v1/agent-profiles response 200<code=0>.request_id: string
+POST /api/v1/agent-profiles response 200<code=0>: object closed
+POST /api/v1/agent-profiles response 200<code=40001>: shape a642160a
+POST /api/v1/agent-profiles response 200<code=40424>: shape e27efb54
+POST /api/v1/agent-profiles response 200<code=40948>: shape 58732f86
+POST /api/v1/agent-profiles response 200<code=40949>: shape 5bba70cb
+POST /api/v1/agent-profiles: operation
+POST /api/v1/agent-profiles{refresh} param path:refresh: string
+POST /api/v1/agent-profiles{refresh} response 200.code: enum 0
+POST /api/v1/agent-profiles{refresh} response 200.data.refresh_error: string optional
+POST /api/v1/agent-profiles{refresh} response 200.data.refreshed: enum true
+POST /api/v1/agent-profiles{refresh} response 200.data: object closed
+POST /api/v1/agent-profiles{refresh} response 200.details: any optional
+POST /api/v1/agent-profiles{refresh} response 200.msg: string
+POST /api/v1/agent-profiles{refresh} response 200.request_id: string
+POST /api/v1/agent-profiles{refresh} response 200: object closed
+POST /api/v1/agent-profiles{refresh}: operation
 POST /api/v1/capabilities/{capability_id}:install param path:capability_id: string minLength=1
 POST /api/v1/capabilities/{capability_id}:install request.stop_running_processes: boolean optional
 POST /api/v1/capabilities/{capability_id}:install request: object
@@ -5115,6 +5212,41 @@ POST /api/v1/worktrees:remove response 200<code=40937>.msg: string
 POST /api/v1/worktrees:remove response 200<code=40937>.request_id: string
 POST /api/v1/worktrees:remove response 200<code=40937>: object closed
 POST /api/v1/worktrees:remove: operation
+PUT /api/v1/agent-profiles/{name} param path:name: string pattern="^[a-z0-9]+(?:-[a-z0-9]+)*$"
+PUT /api/v1/agent-profiles/{name} request.color: anyOf optional
+PUT /api/v1/agent-profiles/{name} request.color<#0>: enum "blue"|"gray"|"green"|"orange"|"pink"|"purple"|"red"|"teal"
+PUT /api/v1/agent-profiles/{name} request.color<#1>: null
+PUT /api/v1/agent-profiles/{name} request.description: string minLength=1
+PUT /api/v1/agent-profiles/{name} request.effort: anyOf optional
+PUT /api/v1/agent-profiles/{name} request.effort<#0>: string minLength=1
+PUT /api/v1/agent-profiles/{name} request.effort<#1>: null
+PUT /api/v1/agent-profiles/{name} request.enabled: boolean optional
+PUT /api/v1/agent-profiles/{name} request.etag: string minLength=1
+PUT /api/v1/agent-profiles/{name} request.inject_agents_md: boolean optional
+PUT /api/v1/agent-profiles/{name} request.model: anyOf optional
+PUT /api/v1/agent-profiles/{name} request.model<#0>: string minLength=1
+PUT /api/v1/agent-profiles/{name} request.model<#1>: null
+PUT /api/v1/agent-profiles/{name} request.new_name: string pattern="^[a-z0-9]+(?:-[a-z0-9]+)*$" optional
+PUT /api/v1/agent-profiles/{name} request.prompt: string minLength=1
+PUT /api/v1/agent-profiles/{name} request.tools: anyOf optional
+PUT /api/v1/agent-profiles/{name} request.tools<#0>: array
+PUT /api/v1/agent-profiles/{name} request.tools<#0>[]: string minLength=1
+PUT /api/v1/agent-profiles/{name} request.tools<#1>: null
+PUT /api/v1/agent-profiles/{name} request: object closed
+PUT /api/v1/agent-profiles/{name} response 200: oneOf
+PUT /api/v1/agent-profiles/{name} response 200<code=0>.code: enum 0
+PUT /api/v1/agent-profiles/{name} response 200<code=0>.data.agent: shape 32d3fcc6
+PUT /api/v1/agent-profiles/{name} response 200<code=0>.data.refresh_error: string optional
+PUT /api/v1/agent-profiles/{name} response 200<code=0>.data: object closed
+PUT /api/v1/agent-profiles/{name} response 200<code=0>.details: any optional
+PUT /api/v1/agent-profiles/{name} response 200<code=0>.msg: string
+PUT /api/v1/agent-profiles/{name} response 200<code=0>.request_id: string
+PUT /api/v1/agent-profiles/{name} response 200<code=0>: object closed
+PUT /api/v1/agent-profiles/{name} response 200<code=40001>: shape a642160a
+PUT /api/v1/agent-profiles/{name} response 200<code=40424>: shape e27efb54
+PUT /api/v1/agent-profiles/{name} response 200<code=40948>: shape 58732f86
+PUT /api/v1/agent-profiles/{name} response 200<code=40949>: shape 5bba70cb
+PUT /api/v1/agent-profiles/{name}: operation
 PUT /api/v1/fs:content param query:path: string minLength=1
 PUT /api/v1/fs:content param query:revision: anyOf
 PUT /api/v1/fs:content param query:revision<#0>: enum "missing"
@@ -6624,6 +6756,18 @@ shape 2bf95781.provider: string optional
 shape 2bf95781.request_id: string optional
 shape 2bf95781.timing: shape 8b962d1c optional
 shape 2bf95781.usage: shape d08e456a optional
+shape 32d3fcc6.color: enum "blue"|"gray"|"green"|"orange"|"pink"|"purple"|"red"|"teal" optional
+shape 32d3fcc6.description: string
+shape 32d3fcc6.effort: string optional
+shape 32d3fcc6.enabled: boolean
+shape 32d3fcc6.etag: string
+shape 32d3fcc6.inject_agents_md: boolean
+shape 32d3fcc6.model: string optional
+shape 32d3fcc6.name: string
+shape 32d3fcc6.path: string
+shape 32d3fcc6.prompt: string
+shape 32d3fcc6.tools: array nullable
+shape 32d3fcc6.tools[]: string
 shape 334778dd.content: array
 shape 334778dd.content[]: oneOf
 shape 334778dd.content[]<file>: shape 89bafe20
@@ -6712,11 +6856,21 @@ shape 586419a5.client_identity: string
 shape 586419a5.hostname: string
 shape 586419a5.pid: integer minimum=-9007199254740991 maximum=9007199254740991
 shape 586419a5.started_at: number
+shape 58732f86.code: enum 40948
+shape 58732f86.data: enum null nullable
+shape 58732f86.details: any optional
+shape 58732f86.msg: string
+shape 58732f86.request_id: string
 shape 5a5da7e1.code: enum 40418
 shape 5a5da7e1.data: enum null nullable
 shape 5a5da7e1.details: any optional
 shape 5a5da7e1.msg: string
 shape 5a5da7e1.request_id: string
+shape 5bba70cb.code: enum 40949
+shape 5bba70cb.data: enum null nullable
+shape 5bba70cb.details: any optional
+shape 5bba70cb.msg: string
+shape 5bba70cb.request_id: string
 shape 5cd46836.signature: string optional
 shape 5cd46836.thinking: string
 shape 5cd46836.type: enum "thinking"
@@ -7180,6 +7334,11 @@ shape d86bb85a.match_positions[]: integer minimum=0 maximum=9007199254740991
 shape d86bb85a.name: string
 shape d86bb85a.path: string
 shape d86bb85a.score: number minimum=0 maximum=1
+shape e27efb54.code: enum 40424
+shape e27efb54.data: enum null nullable
+shape e27efb54.details: any optional
+shape e27efb54.msg: string
+shape e27efb54.request_id: string
 shape e5d0e0f3.data: string minLength=1
 shape e5d0e0f3.kind: enum "base64"
 shape e5d0e0f3.media_type: string minLength=1

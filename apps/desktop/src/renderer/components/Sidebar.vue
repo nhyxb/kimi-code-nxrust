@@ -32,7 +32,7 @@ import { resolvePluginIcon, useFailedIconUrls } from '../composables/usePluginIc
 import { useSessionMentions, useSidebarTabs } from '../core/composables';
 import { resolvedBindingKeys, shortcutTooltip } from '../composables/useShortcuts';
 import { canOpenDirectoryInNative, openDirectoryInNative } from '../lib/nativeOpenIn';
-import { useExtensionsNavigation, useSessionViews, useWorkspaceViews, useSidebarSessionLists } from '../client/composables';
+import { useExtensionsNavigation, useSubagentsNavigation, useSessionViews, useWorkspaceViews, useSidebarSessionLists } from '../client/composables';
 import { useUiPlugins, type UiPluginPageEntry } from '../client/plugins';
 import { sessionsStore, workspacesStore, sessionListStore, configStore, warningsStore, sessionShellStore } from '../client/stores';
 import { track } from '../client/contracts';
@@ -163,6 +163,7 @@ function onSearchButtonClick(): void {
 }
 
 const { openExtensions, closeExtensions } = useExtensionsNavigation();
+const { openSubagents, closeSubagents } = useSubagentsNavigation();
 
 function onExtensionsClick(): void {
   if (mainView.value === 'extensions') {
@@ -171,6 +172,14 @@ function onExtensionsClick(): void {
   }
   track('extension_manage_viewed', { source: 'sidebar' });
   openExtensions();
+}
+
+function onSubagentsClick(): void {
+  if (mainView.value === 'subagents') {
+    closeSubagents();
+    return;
+  }
+  openSubagents();
 }
 
 const searchWorkspaces = computed(() => workspaceGroups.value.map((g) => g.workspace));
@@ -446,6 +455,16 @@ function onLogoClick(): void {
         >
           <Icon class="search-icon" name="layout-grid" />
           <span class="search-input">{{ t('sidebar.extensions') }}</span>
+        </button>
+        <button
+          class="search subagents-entry"
+          :class="{ 'is-active': mainView === 'subagents' }"
+          type="button"
+          :aria-current="mainView === 'subagents' ? 'page' : undefined"
+          @click.stop="onSubagentsClick"
+        >
+          <Icon class="search-icon" name="robot" />
+          <span class="search-input">{{ t('sidebar.subagents') }}</span>
         </button>
         <button class="search" type="button" @click="onSearchButtonClick">
           <Icon class="search-icon" name="search" />

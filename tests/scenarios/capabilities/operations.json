@@ -22,6 +22,12 @@
     "remote-control": "The Remote Control tunnel and its devices."
   },
   "operations": {
+    "GET /api/v1/agent-profiles": { "kind": "product", "domain": "extensions", "status": "route" },
+    "POST /api/v1/agent-profiles": { "kind": "product", "domain": "extensions", "status": "route" },
+    "POST /api/v1/agent-profiles{refresh}": { "kind": "product", "domain": "extensions", "status": "route" },
+    "GET /api/v1/agent-profiles/{name}": { "kind": "product", "domain": "extensions", "status": "route" },
+    "PUT /api/v1/agent-profiles/{name}": { "kind": "product", "domain": "extensions", "status": "route" },
+    "DELETE /api/v1/agent-profiles/{name}": { "kind": "product", "domain": "extensions", "status": "route" },
     "GET /api/v1/auth": { "kind": "product", "domain": "settings", "status": "route" },
     "GET /api/v1/capabilities": { "kind": "product", "domain": "extensions", "status": "route" },
     "GET /api/v1/capabilities/{capability_id}": { "kind": "product", "domain": "extensions", "status": "route" },

@@ -13,6 +13,7 @@ export default {
   expandAll: 'Expand all projects',
   newChat: 'New Session',
   extensions: 'Extensions',
+  subagents: 'Subagents',
   untitledSession: 'New session',
   newWorkspace: 'New Project',
   newWorkspaceNeedsConnection: 'Connect to create a project',

@@ -11,7 +11,7 @@ export default {
   permissionManualDesc: 'Auto-read only; everything else needs your approval first',
   permissionAutoDesc: 'Everything runs and is decided automatically; only plans in Plan mode wait for your review',
   permissionYoloDesc: 'Routine edits and commands run automatically; risky actions, questions, and plans still ask',
-  permissionApproveForMeDesc: 'Codex-style automatic review: an AI model evaluates tool approvals (inherits current model by default); high-risk actions still ask you',
+  permissionApproveForMeDesc: 'An AI model reviews tool approvals (inherits current model by default); actions it cannot approve are denied with a reason for the main agent, which then tries another approach or asks you for authorization later',
   planLabel: 'Plan',
   planOff: 'off',
   planTooltip: 'Toggle plan mode (research before editing)',

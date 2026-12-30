@@ -97,6 +97,12 @@ import type {
   AppSkillFileContent,
   AppSkillFileEntry,
   AppSkillFileTarget,
+  AppAgentProfileDetail,
+  AppAgentProfileInput,
+  AppAgentProfileList,
+  AppAgentProfileMutationResult,
+  AppAgentProfileSummary,
+  AppAgentProfileUpdateInput,
   AppSshConfigHosts,
   AppProviderCopyResult,
   AppWorkspace,
@@ -450,6 +456,69 @@ type WireAbortResult = z.infer<typeof promptAbortResponseSchema>;
 type WireInteractionRespondResult = z.infer<typeof interactionRespondResultSchema>;
 
 type WireSkillDescriptor = Omit<z.infer<typeof skillDescriptorSchema>, 'scopes'> & { scopes?: string[] };
+
+interface WireAgentProfileSummary {
+  name: string;
+  description: string;
+  path: string;
+  color?: AppAgentProfileSummary['color'];
+  model?: string;
+  effort?: string;
+  tools: string[] | null;
+  inject_agents_md: boolean;
+  enabled: boolean;
+}
+
+interface WireAgentProfileDetail extends WireAgentProfileSummary {
+  prompt: string;
+  etag: string;
+}
+
+function toAppAgentProfileSummary(wire: WireAgentProfileSummary): AppAgentProfileSummary {
+  return {
+    name: wire.name,
+    description: wire.description,
+    path: wire.path,
+    ...(wire.color === undefined ? {} : { color: wire.color }),
+    ...(wire.model === undefined ? {} : { model: wire.model }),
+    ...(wire.effort === undefined ? {} : { effort: wire.effort }),
+    tools: wire.tools,
+    injectAgentsMd: wire.inject_agents_md,
+    enabled: wire.enabled,
+  };
+}
+
+function toAppAgentProfileDetail(wire: WireAgentProfileDetail): AppAgentProfileDetail {
+  return {
+    ...toAppAgentProfileSummary(wire),
+    prompt: wire.prompt,
+    etag: wire.etag,
+  };
+}
+
+function toAppAgentProfileMutationResult(data: {
+  agent: WireAgentProfileDetail;
+  refresh_error?: string;
+}): AppAgentProfileMutationResult {
+  return {
+    agent: toAppAgentProfileDetail(data.agent),
+    ...(data.refresh_error === undefined ? {} : { refreshError: data.refresh_error }),
+  };
+}
+
+function toWireAgentProfileInput(input: AppAgentProfileInput): Record<string, unknown> {
+  return {
+    name: input.name,
+    description: input.description,
+    prompt: input.prompt,
+    ...(input.color === undefined ? {} : { color: input.color }),
+    ...(input.model === undefined ? {} : { model: input.model }),
+    ...(input.effort === undefined ? {} : { effort: input.effort }),
+    ...(input.tools === undefined ? {} : { tools: input.tools }),
+    ...(input.injectAgentsMd === undefined ? {} : { inject_agents_md: input.injectAgentsMd }),
+    ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
+  };
+}
 
 type WireListDirectoryResult = z.infer<typeof fsListResponseSchema>;
 
@@ -1373,6 +1442,75 @@ export class DaemonKimiWebApi implements KimiWebApi {
 
   async deleteSkillEntry(path: string): Promise<{ ok: true }> {
     return this.http.post<{ ok: true }>('/skills:delete', { path });
+  }
+
+  async listAgentProfiles(): Promise<AppAgentProfileList> {
+    const data = await this.http.get<{ root: string; agents: WireAgentProfileSummary[]; skipped: { path: string; reason: string }[] }>(
+      '/agent-profiles',
+      undefined,
+      { background: true },
+    );
+    return {
+      root: data.root,
+      agents: (data.agents ?? []).map(toAppAgentProfileSummary),
+      skipped: data.skipped ?? [],
+    };
+  }
+
+  async getAgentProfile(name: string): Promise<AppAgentProfileDetail> {
+    const data = await this.http.get<{ agent: WireAgentProfileDetail }>(
+      `/agent-profiles/${encodeURIComponent(name)}`,
+    );
+    return toAppAgentProfileDetail(data.agent);
+  }
+
+  async createAgentProfile(input: AppAgentProfileInput): Promise<AppAgentProfileMutationResult> {
+    const data = await this.http.post<{ agent: WireAgentProfileDetail; refresh_error?: string }>(
+      '/agent-profiles',
+      toWireAgentProfileInput(input),
+    );
+    return toAppAgentProfileMutationResult(data);
+  }
+
+  async updateAgentProfile(name: string, input: AppAgentProfileUpdateInput): Promise<AppAgentProfileMutationResult> {
+    const body: Record<string, unknown> = {
+      description: input.description,
+      prompt: input.prompt,
+      etag: input.etag,
+      ...(input.newName === undefined ? {} : { new_name: input.newName }),
+      ...(input.color === undefined ? {} : { color: input.color }),
+      ...(input.model === undefined ? {} : { model: input.model }),
+      ...(input.effort === undefined ? {} : { effort: input.effort }),
+      ...(input.tools === undefined ? {} : { tools: input.tools }),
+      ...(input.injectAgentsMd === undefined ? {} : { inject_agents_md: input.injectAgentsMd }),
+      ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
+    };
+    const data = await this.http.put<{ agent: WireAgentProfileDetail; refresh_error?: string }>(
+      `/agent-profiles/${encodeURIComponent(name)}`,
+      body,
+    );
+    return toAppAgentProfileMutationResult(data);
+  }
+
+  async deleteAgentProfile(name: string, etag: string): Promise<{ deleted: true; refreshError?: string }> {
+    const data = await this.http.delete<{ deleted: true; refresh_error?: string }>(
+      `/agent-profiles/${encodeURIComponent(name)}?etag=${encodeURIComponent(etag)}`,
+    );
+    return {
+      deleted: data.deleted,
+      ...(data.refresh_error === undefined ? {} : { refreshError: data.refresh_error }),
+    };
+  }
+
+  async refreshAgentProfiles(): Promise<{ refreshed: true; refreshError?: string }> {
+    const data = await this.http.post<{ refreshed: true; refresh_error?: string }>(
+      '/agent-profiles:refresh',
+      {},
+    );
+    return {
+      refreshed: data.refreshed,
+      ...(data.refresh_error === undefined ? {} : { refreshError: data.refresh_error }),
+    };
   }
 
   async listSkillFiles(target: AppSkillFileTarget): Promise<AppSkillFileEntry[]> {

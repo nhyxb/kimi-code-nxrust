@@ -1567,6 +1567,69 @@ export interface AppSkillFileContent {
   size: number;
 }
 
+export type AppAgentProfileColor =
+  | 'orange'
+  | 'red'
+  | 'green'
+  | 'teal'
+  | 'blue'
+  | 'purple'
+  | 'pink'
+  | 'gray';
+
+export interface AppAgentProfileSummary {
+  name: string;
+  description: string;
+  path: string;
+  color?: AppAgentProfileColor;
+  model?: string;
+  effort?: string;
+  tools: string[] | null;
+  injectAgentsMd: boolean;
+  enabled: boolean;
+}
+
+export interface AppAgentProfileDetail extends AppAgentProfileSummary {
+  prompt: string;
+  etag: string;
+}
+
+export interface AppAgentProfileList {
+  root: string;
+  agents: AppAgentProfileSummary[];
+  skipped: { path: string; reason: string }[];
+}
+
+export interface AppAgentProfileInput {
+  name: string;
+  description: string;
+  prompt: string;
+  color?: AppAgentProfileColor | null;
+  model?: string | null;
+  effort?: string | null;
+  tools?: string[] | null;
+  injectAgentsMd?: boolean;
+  enabled?: boolean;
+}
+
+export interface AppAgentProfileUpdateInput {
+  newName?: string;
+  description: string;
+  prompt: string;
+  etag: string;
+  color?: AppAgentProfileColor | null;
+  model?: string | null;
+  effort?: string | null;
+  tools?: string[] | null;
+  injectAgentsMd?: boolean;
+  enabled?: boolean;
+}
+
+export interface AppAgentProfileMutationResult {
+  agent: AppAgentProfileDetail;
+  refreshError?: string;
+}
+
 export type AppCapabilityId = 'kimi-cu' | 'kimi-webbridge';
 
 export type AppCapabilityReadiness = 'not_installed' | 'partial' | 'ready' | 'unsupported';
@@ -2380,6 +2443,12 @@ export interface KimiWebApi {
   deleteSkillEntry(path: string): Promise<{ ok: true }>;
   listSkillFiles(target: AppSkillFileTarget): Promise<AppSkillFileEntry[]>;
   readSkillFile(target: AppSkillFileTarget, file: string): Promise<AppSkillFileContent>;
+  listAgentProfiles(): Promise<AppAgentProfileList>;
+  getAgentProfile(name: string): Promise<AppAgentProfileDetail>;
+  createAgentProfile(input: AppAgentProfileInput): Promise<AppAgentProfileMutationResult>;
+  updateAgentProfile(name: string, input: AppAgentProfileUpdateInput): Promise<AppAgentProfileMutationResult>;
+  deleteAgentProfile(name: string, etag: string): Promise<{ deleted: true; refreshError?: string }>;
+  refreshAgentProfiles(): Promise<{ refreshed: true; refreshError?: string }>;
   activateSkill(sessionId: string, skillName: string, args?: string, attachments?: AppSkillAttachment[], options?: AppSkillActivationOptions): Promise<{ activated: true; skillName: string }>;
   listCapabilities(): Promise<AppCapabilityStatus[]>;
   getCapability(capabilityId: string): Promise<AppCapabilityStatus>;

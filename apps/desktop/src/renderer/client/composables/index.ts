@@ -130,3 +130,4 @@ export * from './useCliSessionImportNotice';
 export * from './useCliSessionImportActions';
 export * from './useUserWatching';
 export * from './whenActiveSessionShown';
+export * from './useSubagentsNavigation';

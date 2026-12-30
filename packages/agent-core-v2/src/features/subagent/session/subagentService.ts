@@ -33,7 +33,14 @@ import {
   type RunAgentOptions,
 } from './subagent';
 import { runAgentTurn } from './runAgentTurn';
-import { resolveSubagentBinding, wrapSubagentModelError } from './configSection';
+import {
+  assertModelSupportsConfiguredEffort,
+  resolvePoolEntryThinking,
+  resolveProfileModelBinding,
+  resolveSubagentBinding,
+  wrapSubagentModelError,
+  type SubagentBinding,
+} from './configSection';
 import { trackSubagentSpawnFailed } from './secondaryModelTelemetry';
 import {
   DEFAULT_PROFILE_NAME,
@@ -115,14 +122,43 @@ export class SessionSubagentService extends Service implements ISessionSubagentS
         details: { agentId: input.callerAgentId },
       });
     }
-    let binding: ReturnType<typeof resolveSubagentBinding>;
+    let binding: SubagentBinding;
     try {
-      binding = resolveSubagentBinding(
-        this.configService,
-        this.modelCatalog,
-        { modelAlias: own.modelAlias, thinkingLevel: own.thinkingLevel },
-        input.model,
-      );
+      const ownBinding = { modelAlias: own.modelAlias, thinkingLevel: own.thinkingLevel };
+      const profileModelBinding =
+        input.model === undefined
+          ? resolveProfileModelBinding(this.modelCatalog, ownBinding, profile)
+          : undefined;
+      if (profileModelBinding !== undefined) {
+        binding = profileModelBinding;
+      } else {
+        binding = resolveSubagentBinding(
+          this.configService,
+          this.modelCatalog,
+          ownBinding,
+          input.model,
+        );
+        if (profile.effort !== undefined) {
+          const boundModel = this.modelCatalog.get(binding.model);
+          assertModelSupportsConfiguredEffort(
+            {
+              section: 'agentProfile',
+              field: 'effort',
+              key: `agent profile "${profile.name}" effort`,
+            },
+            profile.effort,
+            binding.model,
+            boundModel,
+          );
+          binding = {
+            ...binding,
+            thinking: resolvePoolEntryThinking(
+              { description: '', effort: profile.effort },
+              boundModel.spec,
+            ),
+          };
+        }
+      }
     } catch (error) {
       trackSubagentSpawnFailed(
         caller,

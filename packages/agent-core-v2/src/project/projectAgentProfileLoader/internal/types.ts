@@ -1,3 +1,5 @@
+import type { AgentProfileColor } from '#/kap/protocol/rest-agent-profile';
+
 import type { SkippedAgentFile } from '#/app/agentProfileCatalog/agentProfileContribution';
 
 export type { SkippedAgentFile } from '#/app/agentProfileCatalog/agentProfileContribution';
@@ -17,6 +19,11 @@ export interface AgentFileDefinition {
   readonly tools?: readonly string[];
   readonly disallowedTools?: readonly string[];
   readonly subagents?: readonly string[];
+  readonly color?: AgentProfileColor;
+  readonly model?: string;
+  readonly effort?: string;
+  readonly injectAgentsMd?: boolean;
+  readonly enabled?: boolean;
   readonly prompt: string;
   readonly path: string;
   readonly source: AgentFileSource;

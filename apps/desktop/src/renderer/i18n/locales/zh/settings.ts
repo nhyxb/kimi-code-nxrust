@@ -521,7 +521,7 @@ export default {
   secondaryModelRuleCollapse: '收起',
   approveForMeSection: '帮我审批',
   approveForMeToggle: '帮我审批',
-  approveForMeHint: '模仿 Codex 自动审批：开启后由 AI 模型自动审核工具与命令权限并决定放行或交由人工确认',
+  approveForMeHint: '开启后由 AI 模型审核工具与命令权限；无法确认的操作会被直接拒绝并告知主智能体，由它尝试其他方案或稍后再向你请求授权',
   approveForMeModel: '审批模型',
   approveForMeModelHint: '默认继承当前会话使用的模型，也可指定其他模型专门负责审批复核',
   approveForMeInheritCurrent: '继承当前模型（默认）',

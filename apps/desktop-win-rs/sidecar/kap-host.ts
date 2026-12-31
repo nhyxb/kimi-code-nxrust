@@ -110,7 +110,7 @@ async function main(): Promise<void> {
     process.env['KIMI_WINRS_SERVER_VERSION'] ??
     (typeof __KIMI_CORE_VERSION__ === 'string' && __KIMI_CORE_VERSION__.length > 0
       ? __KIMI_CORE_VERSION__
-      : '1.8.1-win-rs');
+      : '1.9.0-win-rs');
 
   const env: NodeJS.ProcessEnv = { ...process.env };
   const bundledSkillsDir = resolveBundledSkillsDir();

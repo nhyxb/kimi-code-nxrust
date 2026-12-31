@@ -461,6 +461,16 @@ function toPluginCapabilitiesWire(capabilities: PluginCapabilities): PluginCapab
       : {}),
     skills: capabilities.skills.map(toPluginSkillInfoWire),
     mcp_servers: capabilities.mcpServers.map(toPluginMcpServerInfoWire),
+    ...(capabilities.hooks !== undefined
+      ? {
+          hooks: capabilities.hooks.map((h) => ({
+            event: h.event,
+            matcher: h.matcher,
+            command: h.command,
+            timeout: h.timeout,
+          })),
+        }
+      : {}),
     ...(capabilities.backend !== undefined
       ? { backend: toPluginBackendInfoWire(capabilities.backend) }
       : {}),
@@ -490,6 +500,16 @@ function toPluginInfoWire(
     manifest_path: info.manifestPath,
     skills: info.skills.map(toPluginSkillInfoWire),
     mcp_servers: info.mcpServers.map(toPluginMcpServerInfoWire),
+    ...(info.hooks !== undefined
+      ? {
+          hooks: info.hooks.map((h) => ({
+            event: h.event,
+            matcher: h.matcher,
+            command: h.command,
+            timeout: h.timeout,
+          })),
+        }
+      : {}),
     ...(info.backend !== undefined ? { backend: toPluginBackendInfoWire(info.backend) } : {}),
     shadowed_manifest_path: info.shadowedManifestPath,
     diagnostics: info.diagnostics.map((d) => ({ severity: d.severity, message: d.message })),
@@ -710,6 +730,7 @@ export function registerPluginsRoutes(
       description: 'List custom plugin marketplaces contributed by enabled UI plugins',
       tags: ['plugins'],
       operationId: 'listCustomPluginMarketplaces',
+      hide: true,
     },
     async (req, reply) => {
       const customMarketplaces = await fetchApprovedCustomMarketplaces(core, req.query.locale);
@@ -773,6 +794,7 @@ export function registerPluginsRoutes(
     {
       method: 'GET',
       path: '/plugins/{plugin_id}/governance',
+      hide: true,
       params: scopedPluginIdParamSchema,
       success: { data: pluginUiGovernanceWireSchema },
       errors: { [ErrorCode.PLUGIN_NOT_FOUND]: {} },
@@ -805,6 +827,7 @@ export function registerPluginsRoutes(
     {
       method: 'PUT',
       path: '/plugins/{plugin_id}/governance',
+      hide: true,
       params: scopedPluginIdParamSchema,
       body: updatePluginGovernanceRequestSchema,
       success: { data: pluginUiGovernanceWireSchema },
@@ -853,6 +876,7 @@ export function registerPluginsRoutes(
     {
       method: 'PUT',
       path: '/plugins/{plugin_id}/settings',
+      hide: true,
       params: scopedPluginIdParamSchema,
       body: updatePluginSettingsRequestSchema,
       success: { data: pluginUiGovernanceWireSchema },
@@ -899,6 +923,7 @@ export function registerPluginsRoutes(
         'Resolve decrypted settings for an enabled UI plugin on behalf of the host bridge (requires ui_plugins enabled)',
       tags: ['plugins'],
       operationId: 'resolvePluginUiSettings',
+      hide: true,
     },
     async (req, reply) => {
       try {
@@ -954,6 +979,7 @@ export function registerPluginsRoutes(
       description: 'List keys in the isolated global or workspace-scoped ext:<pluginId> KV store',
       tags: ['plugins'],
       operationId: 'listPluginKvKeys',
+      hide: true,
     },
     async (req, reply) => {
       try {
@@ -989,6 +1015,7 @@ export function registerPluginsRoutes(
       description: 'Get one key from the isolated ext:<pluginId> KV store (returns null if absent)',
       tags: ['plugins'],
       operationId: 'getPluginKvValue',
+      hide: true,
     },
     async (req, reply) => {
       try {
@@ -1023,6 +1050,7 @@ export function registerPluginsRoutes(
       description: 'Set one key in the isolated ext:<pluginId> KV store (5 MB per-plugin quota)',
       tags: ['plugins'],
       operationId: 'setPluginKvValue',
+      hide: true,
     },
     async (req, reply) => {
       try {
@@ -1056,6 +1084,7 @@ export function registerPluginsRoutes(
       description: 'Delete one key from the isolated ext:<pluginId> KV store',
       tags: ['plugins'],
       operationId: 'deletePluginKvValue',
+      hide: true,
     },
     async (req, reply) => {
       try {
@@ -1090,6 +1119,7 @@ export function registerPluginsRoutes(
       description: 'Read a file from the locked ~/.kimi-code/plugin-data/<pluginId>/ directory',
       tags: ['plugins'],
       operationId: 'pluginFsRead',
+      hide: true,
     },
     async (req, reply) => {
       try {
@@ -1131,6 +1161,7 @@ export function registerPluginsRoutes(
         'Write a file inside the locked ~/.kimi-code/plugin-data/<pluginId>/ directory (200 MB soft cap)',
       tags: ['plugins'],
       operationId: 'pluginFsWrite',
+      hide: true,
     },
     async (req, reply) => {
       try {
@@ -1183,6 +1214,7 @@ export function registerPluginsRoutes(
       description: 'List entries inside the locked ~/.kimi-code/plugin-data/<pluginId>/ directory',
       tags: ['plugins'],
       operationId: 'pluginFsList',
+      hide: true,
     },
     async (req, reply) => {
       try {
@@ -1216,6 +1248,7 @@ export function registerPluginsRoutes(
       description: 'Delete a file or directory inside ~/.kimi-code/plugin-data/<pluginId>/',
       tags: ['plugins'],
       operationId: 'pluginFsDelete',
+      hide: true,
     },
     async (req, reply) => {
       try {
@@ -1253,6 +1286,7 @@ export function registerPluginsRoutes(
         'Check whether a worktree path is clean and its HEAD commit is merged into its base branch',
       tags: ['plugins'],
       operationId: 'pluginWorktreeCheckMerged',
+      hide: true,
     },
     async (req, reply) => {
       await handlePluginWorktreeCheckMerged(core, req, reply);
@@ -1282,6 +1316,7 @@ export function registerPluginsRoutes(
         'Read structured Git branch, HEAD SHA, and changed file entries inside the authorized workspace or session worktree (requires workspace:git)',
       tags: ['plugins'],
       operationId: 'pluginWorkspaceGitStatus',
+      hide: true,
     },
     async (req, reply) => {
       await handlePluginWorkspaceGitStatus(core, req, reply);
@@ -1310,6 +1345,7 @@ export function registerPluginsRoutes(
         'List relative file paths inside the authorized workspace or session worktree while skipping .git, node_modules, sensitive files, and denied paths (requires workspace:files)',
       tags: ['plugins'],
       operationId: 'pluginWorkspaceListFiles',
+      hide: true,
     },
     async (req, reply) => {
       await handlePluginWorkspaceListFiles(core, req, reply);
@@ -1341,6 +1377,7 @@ export function registerPluginsRoutes(
         'Read a UTF-8 text file inside the authorized workspace or session worktree with realpath boundary and sensitive-file / deny-rule enforcement (requires workspace:files)',
       tags: ['plugins'],
       operationId: 'pluginWorkspaceReadText',
+      hide: true,
     },
     async (req, reply) => {
       await handlePluginWorkspaceReadText(core, req, reply);
@@ -1367,6 +1404,7 @@ export function registerPluginsRoutes(
         'Append a sandbox runtime error or permission block event to ~/.kimi-code/plugin-data/<pluginId>/diagnostics.log',
       tags: ['plugins'],
       operationId: 'reportPluginDiagnostic',
+      hide: true,
     },
     async (req, reply) => {
       try {
@@ -1406,6 +1444,7 @@ export function registerPluginsRoutes(
         'Call a tool on an MCP server owned strictly by the specified enabled plugin (ctx.mcp.callTool)',
       tags: ['plugins'],
       operationId: 'callPluginMcpTool',
+      hide: true,
     },
     async (req, reply) => {
       const parsed = parseActionSuffix({
@@ -1471,6 +1510,7 @@ export function registerPluginsRoutes(
         'Call an exported async method on the specified enabled plugin private Node.js backend (ctx.backend.call)',
       tags: ['plugins'],
       operationId: 'callPluginBackend',
+      hide: true,
     },
     async (req, reply) => {
       let disconnected = false;
@@ -1523,6 +1563,7 @@ export function registerPluginsRoutes(
         'Register or update an in-memory dynamic model provider owned by an enabled plugin (ctx.providers.register)',
       tags: ['plugins'],
       operationId: 'registerPluginProvider',
+      hide: true,
     },
     async (req, reply) => {
       try {
@@ -1553,6 +1594,7 @@ export function registerPluginsRoutes(
         'Unregister an in-memory dynamic model provider owned by an enabled plugin (ctx.providers.unregister)',
       tags: ['plugins'],
       operationId: 'unregisterPluginProvider',
+      hide: true,
     },
     async (req, reply) => {
       try {
@@ -1598,6 +1640,7 @@ export function registerPluginsRoutes(
         'Proxy an outbound HTTP/HTTPS fetch on behalf of an enabled UI plugin strictly limited to its granted permissions.network origins',
       tags: ['plugins'],
       operationId: 'pluginNetFetch',
+      hide: true,
     },
     async (req, reply) => {
       await handlePluginNetFetch(core, req, reply);
@@ -1624,6 +1667,7 @@ export function registerPluginsRoutes(
         'Export an installed plugin code directory as a sanitized .zip archive (20 MB cap, excludes secrets and plugin-data)',
       tags: ['plugins'],
       operationId: 'exportPluginPackage',
+      hide: true,
     },
     async (req, reply) => {
       try {

@@ -2,7 +2,6 @@ import { getClientApi, getDeviceApi } from '../client/api';
 import { nextTick, ref } from 'vue';
 import { defineStore } from 'pinia';
 import {
-  setContextInspectorEnabled,
   setServerHostProfile,
   setSessionMentions,
   setSidebarTabs,
@@ -17,7 +16,6 @@ import type {
 import {
   STORAGE_KEYS,
   hasDesktopBridge,
-  safeGetJson,
   safeGetString,
   safeRemove,
   safeSetString,
@@ -40,11 +38,6 @@ export function setConfigHooks(next: ConfigHooks | null): void {
 }
 
 const LEGACY_LOCAL_EXPERIMENTAL_ENTRIES = [
-  {
-    id: 'context_inspector',
-    storageKey: STORAGE_KEYS.contextInspector,
-    trueLiteral: 'true',
-  },
   {
     id: 'session_mentions',
     storageKey: STORAGE_KEYS.sessionMentions,
@@ -146,16 +139,6 @@ export const useConfigStore = defineStore('kimi.config', () => {
 
   function syncClientExperimentalSignals(): void {
     setServerHostProfile(experimentalBeta.value?.profile ?? null);
-    const contextFeature = experimentalFeatures.value.find(
-      (feature) => feature.id === 'context_inspector',
-    );
-    const contextEnabled =
-      contextFeature !== undefined
-        ? contextFeature.enabled
-        : experimentalBeta.value?.enabled === true ||
-          experimentalFlags.value['context_inspector'] === true ||
-          safeGetJson<boolean>(STORAGE_KEYS.contextInspector) === true;
-    setContextInspectorEnabled(contextEnabled);
 
     const mentionsFeature = experimentalFeatures.value.find(
       (feature) => feature.id === 'session_mentions',
@@ -482,10 +465,6 @@ export const useConfigStore = defineStore('kimi.config', () => {
     return setExperimentalFlag('notify_user', on);
   }
 
-  async function setPromptPredictionEnabled(on: boolean): Promise<boolean> {
-    return setExperimentalFlag('prompt_prediction', on);
-  }
-
   function resetConfig(): void {
     storeEpoch += 1;
     pendingLegacyMigrationPatch = {};
@@ -573,7 +552,6 @@ export const useConfigStore = defineStore('kimi.config', () => {
     setExperimentalFlag,
     setBetaFeaturesEnabled,
     setNotifyUserEnabled,
-    setPromptPredictionEnabled,
     refreshServerMeta,
     resetConfig,
   };

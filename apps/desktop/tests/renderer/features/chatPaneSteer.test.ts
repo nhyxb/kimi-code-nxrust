@@ -702,7 +702,7 @@ describe('ChatPane continuous turn chrome', () => {
       vi.fn(async (turnId: number) => stats[turnId]),
       { getSignal: () => undefined },
     ) satisfies FetchTurnFileChanges;
-    const openTurnDiff = vi.fn<PanelApi['openTurnDiff']>();
+    const openDiff = vi.fn<PanelApi['openDiff']>();
     const first = turn({
       id: 'a-chain-1',
       role: 'assistant',
@@ -741,7 +741,7 @@ describe('ChatPane continuous turn chrome', () => {
     });
     app.use(createKimiI18n({ locale: 'en' }));
     app.provide(FetchTurnFileChangesKey, fetchChanges);
-    app.provide(panelApiKey, { openTurnDiff } as unknown as PanelApi);
+    app.provide(panelApiKey, { openDiff } as unknown as PanelApi);
     app.mount(host);
     await nextTick();
 
@@ -773,24 +773,16 @@ describe('ChatPane continuous turn chrome', () => {
       '/work/beta.ts',
     ]);
 
-    rows[0]!.click();
-    expect(openTurnDiff).toHaveBeenLastCalledWith(expect.objectContaining({
-      turnId: 'a-chain-2',
-      daemonTurnId: 7,
-      change: expect.objectContaining({ path: '/work/alpha.ts', added: 3, removed: 1 }),
-    }));
-    rows[1]!.click();
-    expect(openTurnDiff).toHaveBeenLastCalledWith(expect.objectContaining({
-      turnId: 'a-chain-2',
-      daemonTurnId: 8,
-      change: expect.objectContaining({ path: '/work/shared.ts', added: 4, removed: 2 }),
-    }));
-    rows[2]!.click();
-    expect(openTurnDiff).toHaveBeenLastCalledWith(expect.objectContaining({
-      turnId: 'a-chain-2',
-      daemonTurnId: 8,
-      change: expect.objectContaining({ path: '/work/beta.ts', added: 5, removed: 0 }),
-    }));
+    for (const row of rows) {
+      row.click();
+      expect(openDiff).toHaveBeenLastCalledWith({
+        scope: 'turn',
+        turnNumber: 8,
+        turnNumbers: [7, 8],
+        path: row.getAttribute('data-file-path'),
+      });
+    }
+    expect(openDiff).toHaveBeenCalledTimes(3);
   });
 });
 
@@ -907,6 +899,31 @@ describe('ChatPane turn-boundary compaction', () => {
   const injectedSteerTurn = turn({ id: 'u-injected', role: 'user', no: 3, text: 'Already injected', steered: true, steerPhase: 'injected' });
   const unreadSteer = turn({ id: 'u-steer', role: 'user', no: 4, text: 'Steer note', steered: true, steerPhase: 'accepted' });
   const queued: QueuedPromptView[] = [{ id: 'q1', text: 'Queued next', attachmentCount: 0 }];
+
+  it('keeps the queued message available but hides steering only while compaction runs', async () => {
+    const compacting = ref(false);
+    const onSteerQueued = vi.fn();
+    const steer = { name: msg('composer.queueSteer') };
+    await mountPane(() => ({
+      turns: [runningAssistant],
+      working: true,
+      turnActive: true,
+      queued,
+      compaction: compacting.value ? { status: 'running' } : null,
+      onSteerQueued,
+    }));
+    expect(getByRole(host, 'button', steer)).toBeTruthy();
+
+    compacting.value = true;
+    await nextTick();
+    expect(getByRole(host, 'button', { name: queued[0]!.text })).toBeTruthy();
+    expect(queryByRole(host, 'button', steer)).toBeNull();
+
+    compacting.value = false;
+    await nextTick();
+    getByRole(host, 'button', steer).click();
+    expect(onSteerQueued).toHaveBeenCalledExactlyOnceWith(queued[0]!.id);
+  });
 
   it('transitions scheduled, compacting, and settled compaction ahead of unread steers and the queue', async () => {
     const state = ref<{

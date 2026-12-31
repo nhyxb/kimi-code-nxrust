@@ -115,6 +115,7 @@ Fields in the config file fall into two categories: **top-level scalars** that d
 | [`thinking`](#thinking) | `table` | — | Default parameters for Thinking mode |
 | [`loop_control`](#loop-control) | `table` | — | Agent loop control parameters |
 | [`auto_review`](#auto-review) | `table` | — | Experimental LLM review in Ask When Needed and Never Ask modes |
+| [`prompt_prediction`](#prompt-prediction) | `table` | `{ enabled: true }` (TUI / web / desktop only) | Next-prompt suggestions shown as an input-box placeholder |
 | [`task`](#task) | `table` | — | Background task and Tower agent runtime parameters; `background` is the legacy section name |
 | [`tools`](#tools) | `table` | — | Global tool switch |
 | [`skills`](#skills) | `table` | — | Disable Skills by name or path |
@@ -193,6 +194,7 @@ Each entry in the `models` table defines a model alias (the name used in `defaul
 | `support_efforts` | `array<string>` | No | Thinking effort levels the model accepts; unsupported values fall back to `default_effort`, out-of-list values fail; managed refreshes may rewrite it (pin via overrides) |
 | `default_effort` | `string` | No | Default thinking effort for the model; managed and open-platform refreshes may rewrite it. Pin via [model overrides](#model-overrides) |
 | `off_effort` | `string` | No | Effort value sent on the wire to disable thinking (e.g. `none` for xai grok); the only way to actually stop reasoning on models that reason by default |
+| `fold` | `boolean` | No | When `true`, groups the model under the More models entry in the model selector and keeps it searchable; defaults to `false`, managed refreshes rewrite it |
 | `upgrade` | `object` | No | Custom-registry upgrade declaration (`model`, `migration_markdown`, and optional `retirement_at`); managed refreshes rewrite it |
 | `base_url` | `string` | No | Per-model endpoint override (written by catalog imports); takes precedence over the provider's `base_url`, only effective together with `protocol` |
 | `display_name` | `string` | No | Name shown in the UI; falls back to `model` when unset |
@@ -418,6 +420,8 @@ Retries only apply to transient failures: connection errors, timeouts, HTTP 429 
 | `effort` | `string` | — | Thinking effort for review requests; must be an effort the review model supports, or a configuration error is reported |
 | `timeout_ms` | `integer` | `30000` | Review deadline in milliseconds, from `1000` to `120000` |
 
+When no explicit permission rule applies, [trusted read-only MCP tools](../customization/mcp.md#trusting-read-only-tools) skip model review. The built-in desktop browser also skips review for device profiles, browser and tab state, and page text, element, and visual snapshots. Navigation, clicks, typing, uploads, browsing history, and download records still go through review.
+
 Only `Bash` and MCP tool calls that no explicit rule approves and static analysis cannot prove safe are reviewed, including unmatched dangerous commands and ordinary write commands; other built-in tools such as `Edit` and `Write` skip review and keep the current permission mode's static result. Calls approved by your `allow` rules, approved for this session, allowed by organization-managed policy, or statically proven read-only `Bash` commands run directly without built-in guard prompts or review. Organization-managed `ask` rules always prompt you directly and are never delegated to the reviewer. Your explicit `ask` rules also prompt you directly in Ask When Needed mode (even for dangerous commands); in Never Ask mode they are delegated to the reviewer instead. A reviewer `allow` lets the call run. Every other outcome — `deny`, `escalate` (when user intent or action scope is ambiguous), a configuration or authentication error, a review model blocked by [managed policy](./managed-policy.md), a review timeout, or temporary unavailability due to rate limits, service errors, invalid output, or a request that exceeds the model window — runs nothing in either Ask When Needed or Never Ask mode: the call is rejected with the reason returned to the main agent, which is told to try another approach or finish the other work it can still do first, and then ask you for authorization in its reply. The unavailability warning is shown once and does not fall back to each mode's normal permission handling.
 
 The reviewer receives the current organization-managed instructions in its system prompt, the current working directory, the current AGENTS.md snapshot, the user and parent instructions still in context after compaction (each user instruction carries up to the last 2,000 characters of the agent reply it answers), compaction summaries (used only to retain explicit boundaries, never to grant authorization), completed prior tool calls (including whether you approved them; `Edit` `old_string` values are capped at 3,000 characters while `new_string` is kept in full), and the pending tool's complete arguments and target Git working-tree status (probed only within the workspace and approved additional directories). Tool output text and media are not sent. A request that exceeds the model window fails that review.
@@ -428,6 +432,19 @@ Review requests resolve thinking effort independently of the main loop and globa
 [auto_review]
 model = "kimi-code/kimi-for-coding-highspeed"
 timeout_ms = 30000
+```
+
+## `prompt_prediction`
+
+`prompt_prediction` controls next-prompt suggestions after a main agent turn completes normally (shown as a placeholder in an empty input box). It is enabled by default only in the TUI, desktop app, and web UI. Over ACP (`kimi acp`) and in the VS Code extension, it is disabled by default because those clients do not display suggestions yet; set `enabled = true` explicitly to opt in. In the TUI press `Tab` or `→` to insert a suggestion; in the desktop app and web UI you can also toggle it under **Settings > Agent & Sessions > Composer** (same setting, applied immediately). Non-interactive mode (`kimi -p`) and cancelled, failed, or blocked turns do not produce suggestions.
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | `boolean` | `true` (`false` over ACP and VS Code unless explicitly set) | Whether to predict the next prompt once a turn finishes and the session is idle; set to `false` to turn it off |
+
+```toml
+[prompt_prediction]
+enabled = false
 ```
 
 ## `token_counting`
@@ -650,7 +667,6 @@ tower = true
 
 [experimental.desktop]
 beta = false
-context_inspector = true
 notify_user = true
 ```
 
@@ -767,7 +783,7 @@ If the environment section is invalid, implicit session creation uses the last v
 | --- | --- | --- | --- |
 | `type` | `string` | Yes | `"ssh"` |
 | `host` | `string` | Yes | SSH host; spawned through the system `ssh`, so `~/.ssh/config` (user, port, key, `ProxyJump`, `ControlMaster`) applies |
-| `remoteBin` | `string` | No | Path to `kimi` on the target; defaults to `~/.kimi-code/bin/kimi` on POSIX and `~/.kimi-code/bin/kimi.exe` on Windows. Supports absolute paths with spaces, `~/` paths under the target account's home, or bare names on the target's `PATH`, such as `kimi` |
+| `remoteBin` | `string` | No | Path to `kimi` on the target. Supports absolute paths with spaces, `~/` paths under the target account's home, or bare names on the target's `PATH`, such as `kimi`. When unset on POSIX, checks `~/.kimi-code/bin/kimi`, `command -v kimi`, and common install directories in one SSH pass and caches the working path. On Windows it defaults to `~/.kimi-code/bin/kimi.exe` |
 | `defaultCwd` | `string` | No | Working-directory prefill when binding a session; not validated locally |
 
 ### Docker entries
@@ -817,6 +833,17 @@ args = ["exec", "-i", "dev-pod", "--"]
 remoteBin = "/root/.kimi-code/bin/kimi"
 defaultCwd = "/workspace"
 ```
+
+## When configuration changes take effect
+
+Different settings take effect at different times. With file watching enabled (the default: `[watch] enabled = true` and `KIMI_CODE_WATCH` not set to `false`), automatically detected changes apply without running `/reload`; when watching is disabled, run `/reload` after editing files externally. In all cases, the session's frozen top-level tool list and system prompt prefix are never rewritten in place; runtime tool and content changes are surfaced through reminders and on-demand `select_tools` loading.
+
+| Tier | Settings | How it applies |
+| --- | --- | --- |
+| On save (reconciled immediately) | `[[hooks]]`, `mcp.json` and plugin MCP toggles, `AGENTS.md`, skill directories, subagent `.md` files, `[permission]`, `default_permission_mode`, `[tools]`, `[watch]` | Applies automatically on save when watching is enabled. Hooks use the new index on the next trigger; MCP servers connect/disconnect automatically and announce tool changes on the next step; `AGENTS.md`, skill, and subagent changes notify the model on the next step (newly spawned subagents use the latest definitions); once a capability such as KimiCU finishes installing, its previously failed plugin MCP servers reconnect automatically |
+| Next step or next operation | `[mcp]` (timeouts and retry delays), `[loop_control]`, `[autoReview]`, `[token_counting]`, `[task]`, `[read]`, `[image]`, `[skills]`, `[subagent]`, `[swarm]` | Read at the next step's compaction check, the next connect/reconnect attempt, review, file read, image processing, or subagent dispatch |
+| New session (or explicit switch) only | `default_model`, `[providers]`, `[models]`, `[secondary_model]`, `[thinking]`, `defaultCwd`, plugin `sessionStart` hooks, and experimental flags scoped to new sessions | Used by newly created sessions. Existing sessions keep the model and working directory bound at startup; switch models explicitly with `/model`. Plugin `sessionStart` hooks run only in a new session |
+| Process restart required | `[database]`, `[services]`, runtime bindings in `[environments]`, and experimental flags that require a restart | Initialized when the process starts; exit and relaunch Kimi Code CLI after editing |
 
 ## `tui.toml`
 
@@ -882,7 +909,7 @@ thinking = "grouped" # "grouped" | "ungrouped"
 # command = "~/.kimi-code/statusline.sh"
 ```
 
-Changes apply on the next start, or immediately with `/reload-tui` (which reloads only `tui.toml`); `/reload` reloads both `config.toml` and `tui.toml`.
+Changes apply on the next start, or immediately with `/reload-tui` (which reloads only `tui.toml`). `/reload` reloads `config.toml` and the session without applying `tui.toml`.
 
 ## Project-local configuration
 
@@ -902,6 +929,8 @@ The `[workspace]` table groups project-level workspace settings:
 [workspace]
 additional_dir = ["/absolute/path/to/shared"]
 ```
+
+If a path is missing or no longer points to a directory, Kimi Code skips it and shows a warning. You can still open the session and use the other directories. The path stays in `local.toml`. Reload the project after restoring the directory. Before importing the list manually, fix any invalid paths.
 
 Because directories are stored as absolute paths, which are specific to your machine, we recommend adding `.kimi-code/local.toml` to your project's `.gitignore` so it is not committed.
 

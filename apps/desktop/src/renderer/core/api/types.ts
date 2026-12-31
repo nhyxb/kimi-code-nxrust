@@ -1228,6 +1228,7 @@ export interface AppModel {
   capabilities?: string[];
   supportEfforts?: readonly string[];
   defaultEffort?: string;
+  fold?: boolean;
   upgrade?: AppModelUpgrade;
 }
 
@@ -1468,6 +1469,9 @@ export interface AppConfig {
     model?: string;
     effort?: string;
     timeoutMs?: number;
+  };
+  promptPrediction?: {
+    enabled?: boolean;
   };
   models?: Record<string, unknown>;
   thinking?: { enabled?: boolean; effort?: string };
@@ -2040,6 +2044,13 @@ export interface AppPluginSkillInfo {
   description?: string;
 }
 
+export interface AppPluginHookInfo {
+  event: string;
+  matcher?: string;
+  command: string;
+  timeout?: number;
+}
+
 export interface AppPluginMcpServerInfo {
   name: string;
   displayName?: string;
@@ -2088,6 +2099,7 @@ export interface AppPluginCapabilities {
   target?: AppPluginPreviewTarget;
   skills: AppPluginSkillInfo[];
   mcpServers: AppPluginMcpServerInfo[];
+  hooks?: AppPluginHookInfo[];
   backend?: AppPluginBackendInfo;
   staticAgents?: AppPluginStaticAgentInfo[];
   trustLevel?: AppPluginTrustLevel;
@@ -2185,6 +2197,12 @@ export interface AppMcpParseResult {
   errors: AppMcpParseError[];
 }
 
+export interface AppMcpTestResult {
+  status: 'connected' | 'needs-auth' | 'failed';
+  message: string;
+  toolCount?: number;
+}
+
 export interface AppMcpServerConflict {
   name: string;
   source: AppMcpEntrySource;
@@ -2255,6 +2273,10 @@ export interface AppSessionWarning {
   code: string;
   message: string;
   severity: 'info' | 'warning' | 'error';
+  details?: {
+    project_paths: string[];
+    session_paths: string[];
+  };
 }
 
 export interface MediaBlobOptions {
@@ -2369,7 +2391,7 @@ export interface KimiWebApi {
   listSessions(input?: ListSessionsInput, options?: ReadRequestOptions): Promise<SessionsPage>;
   listSessionIds(input?: ListSessionIdsInput): Promise<SessionIdsPage>;
   listSessionGroups(input?: ListSessionGroupsInput, options?: ReadRequestOptions): Promise<SessionGroupsPage>;
-  createSession(input: { title?: string; cwd?: string; model?: string; workspaceId?: string; planMode?: boolean; hidden?: boolean; tools?: 'none' | 'default'; worktree?: AppWorktreeSetupRequest; agentProfileId?: string }): Promise<AppSession>;
+  createSession(input: { waitForPromptOnRecovery?: boolean; title?: string; cwd?: string; model?: string; workspaceId?: string; planMode?: boolean; hidden?: boolean; tools?: 'none' | 'default'; worktree?: AppWorktreeSetupRequest; agentProfileId?: string }): Promise<AppSession>;
   getSession(sessionId: string, options?: ReadRequestOptions): Promise<AppSession>;
   updateSession(sessionId: string, input: UpdateSessionInput): Promise<AppSessionProfileUpdate>;
   evaluateSessionRating(sessionId: string, turnId: string): Promise<AppSessionRatingOffer | null>;
@@ -2430,7 +2452,7 @@ export interface KimiWebApi {
   forkSession(sessionId: string, input?: { title?: string; turnIndex?: number }): Promise<AppSession>;
   startBtw(sessionId: string): Promise<{ agentId: string }>;
   closeAgent(sessionId: string, agentId: string): Promise<{ closed: true }>;
-  predictNextPrompt(sessionId: string, input: { predictionId: string; expectedTurnId: number }): Promise<string | null>;
+  predictNextPrompt(sessionId: string, input: { predictionId: string; expectedTurnId?: number }): Promise<string | null>;
   cancelPromptPrediction(sessionId: string, predictionId: string, reason?: PromptPredictionCancelReason): Promise<boolean>;
   respondApproval(sessionId: string, approvalId: string, response: ApprovalResponse): Promise<InteractionRespondResult>;
   respondQuestion(sessionId: string, questionId: string, response: QuestionResponse): Promise<InteractionRespondResult>;
@@ -2549,6 +2571,12 @@ export interface KimiWebApi {
   listMcpEntries(query?: AppMcpEntriesQuery, options?: ReadRequestOptions): Promise<AppMcpEntry[]>;
   readMcpEntry(target: AppMcpEditTarget, name: string): Promise<AppMcpEntryContent>;
   parseMcpEntries(text: string, options?: ReadRequestOptions): Promise<AppMcpParseResult>;
+  testMcpEntry(
+    name: string,
+    entry: AppMcpEntryConfig,
+    target?: AppMcpEditTarget,
+    options?: ReadRequestOptions,
+  ): Promise<AppMcpTestResult>;
   saveMcpEntries(
     target: AppMcpEditTarget,
     mode: 'create' | 'update',
@@ -2661,6 +2689,10 @@ export interface KimiWebApi {
   ): Promise<QuotaResetCardUseResult>;
   getOAuthRegion(): Promise<OAuthRegion | null>;
   getClientConfig(name: string, options?: ReadRequestOptions): Promise<unknown>;
+  getClientConfigs(
+    names: readonly string[],
+    options?: ReadRequestOptions,
+  ): Promise<Record<string, unknown>>;
   getResourceConfigItem(
     name: string,
     clientVersion: string,

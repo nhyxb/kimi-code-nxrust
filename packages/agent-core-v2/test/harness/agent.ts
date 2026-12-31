@@ -275,6 +275,7 @@ import {
 } from './resume-twin';
 import { projectMessages } from '@moonshot-ai/core/llm/protocol/rules/structure';
 import { shouldRenderWallTime } from '#/agent/contextMemory/toolResultRender';
+import { projectionInputFromContext } from '#/agent/loop/history';
 import {
     DEFAULT_TEST_SYSTEM_PROMPT,
     type EventSnapshot,
@@ -2058,7 +2059,7 @@ export class AgentTestContext {
   }
 
   project(messages?: readonly ContextMessage[]) {
-    return projectMessages(messages ?? this.get(IAgentLoopService).history(), {
+    return projectMessages(projectionInputFromContext(messages ?? this.get(IAgentLoopService).history()), {
       renderWallTime: shouldRenderWallTime,
     });
   }
@@ -3124,7 +3125,7 @@ function configStateSnapshot(ctx: AgentTestContext): ResumeStateSnapshot['config
 }
 
 function emptyConfig(): KimiConfig {
-  return configWithProvider({ providers: {} }, MOCK_PROVIDER, undefined);
+  return configWithProvider({ providers: {}, promptPrediction: { enabled: false } }, MOCK_PROVIDER, undefined);
 }
 
 function applyTestAgentOptionsToConfig(config: KimiConfig, options: TestAgentOptions): KimiConfig {
@@ -3158,7 +3159,7 @@ function configService(readConfig: () => KimiConfig): IConfigService {
     const base = memory.has(domain)
       ? memory.get(domain)
       : ((effectiveConfig() as Record<string, unknown>)[domain] ??
-        contribution(domain)?.options.defaultValue);
+        (domain === 'promptPrediction' ? { enabled: false } : contribution(domain)?.options.defaultValue));
     const env = contribution(domain)?.options.env;
     if (env === undefined) return base;
     return applySectionEnv(base, env, (name) => process.env[name]);
@@ -3174,18 +3175,21 @@ function configService(readConfig: () => KimiConfig): IConfigService {
     ready: Promise.resolve(),
     onDidChangeConfiguration: sectionEmitter.event,
     onDidSectionChange: sectionEmitter.event,
+    onDidChangeDiagnostics: Event.None as IConfigService['onDidChangeDiagnostics'],
+    registerSectionFallback: () => ({ refresh() {}, dispose() {} }),
     get: <T>(domain: string) => valueFor(domain) as T,
     assertValid: () => {},
-    inspect: (domain: string) => {
-      const value = (effectiveConfig() as Record<string, unknown>)[domain];
+    inspect: <T>(domain: string) => {
+      const value = (effectiveConfig() as Record<string, unknown>)[domain] as T | undefined;
       return {
         value,
         defaultValue: undefined,
+        envValue: undefined,
         userValue: undefined,
         memoryValue: value,
       };
     },
-    getAll: () => ({ ...effectiveConfig(), ...Object.fromEntries(memory) }) as never,
+    getAll: () => ({ ...effectiveConfig(), ...Object.fromEntries(memory) }),
     set: (domain: string, patch: unknown) => {
       const current = valueFor(domain);
       const value =
@@ -3195,9 +3199,12 @@ function configService(readConfig: () => KimiConfig): IConfigService {
       return replace(domain, value);
     },
     replace,
+    replaceSections: async (sections) => {
+      for (const [domain, value] of Object.entries(sections)) await replace(domain, value);
+    },
     reload: () => Promise.resolve(),
     diagnostics: () => [],
-  } as unknown as IConfigService;
+  };
 }
 
 function configWithEnvOverrides(config: KimiConfig): KimiConfig {

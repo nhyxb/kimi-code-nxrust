@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto';
-
 import { join } from 'pathe';
 
 import { SyncDescriptor } from '#/_base/di/descriptors';
@@ -157,6 +155,8 @@ import {
     type ForkSessionOptions,
     type MoveSessionOptions,
     changesOpenSession,
+    type CloseSessionOptions,
+    createSessionId,
     requestsDirs,
   type ResumeSessionOptions,
     type SessionArchivedEvent,
@@ -1208,10 +1208,14 @@ export class SessionLifecycleService extends Disposable implements ISessionLifec
     return ready;
   }
 
-  async close(sessionId: string, reason: Exclude<SessionCloseReason, 'archive'> = 'exit'): Promise<void> {
+  async close(
+    sessionId: string,
+    reason: Exclude<SessionCloseReason, 'archive'> = 'exit',
+    options?: CloseSessionOptions,
+  ): Promise<void> {
     const handle = this.sessions.get(sessionId);
     if (handle === undefined) return;
-    await this.teardownLiveSession(sessionId, handle, reason, false);
+    await this.teardownLiveSession(sessionId, handle, reason, false, options);
     const ended: SessionEndedEvent = { reason };
     this.telemetry.withContext({ session_id: sessionId }).track2('session_ended', ended);
   }
@@ -1820,10 +1824,6 @@ function isMissingFileError(error: unknown): boolean {
   if (unwrapped === null || typeof unwrapped !== 'object') return false;
   const code = (unwrapped as { readonly code?: unknown }).code;
   return code === 'ENOENT';
-}
-
-function createSessionId(): string {
-  return `session_${randomUUID()}`;
 }
 
 function forkedRecord(agentId: string): WireRecord {

@@ -7,8 +7,8 @@
 </p>
 
 <p align="center">
-  <strong>基于 Tauri v2 + 纯 Rust Windows 原生后端重构的 Kimi Code Desktop（<code>v1.8.1</code>）</strong><br/>
-  同步上游 <code>v1.8.1</code> · 「帮我审批」· 「连接 WSL」· 即时「关闭上游遥测」· 子智能体管理 · 内置 Node.js 免安装便携包<br/>
+  <strong>基于 Tauri v2 + 纯 Rust Windows 原生后端重构的 Kimi Code Desktop（<code>v1.9.0</code>）</strong><br/>
+  同步上游 <code>v1.9.0</code> · 「帮我审批」· 「连接 WSL」· 即时「关闭上游遥测」· 子智能体管理 · 内置 Node.js 免安装便携包<br/>
   真实 WebView2 子视图浏览器 · 可热加载导入导出主题包（Prism Sonata）· Kimi 娘后端五态实时联动
 </p>
 
@@ -60,14 +60,14 @@
 
 ### 3. 零冲突上游同步架构
 - 主体新代码收敛在 `apps/desktop-win-rs/`；仅在上游包中保留少量刻意跨包增强（同步手册中的「刻意增强清单」），未来合并上游时按该清单逐项保留。
-- 内置 `oxc-parser` 静态契约守门脚本（`tools/upstream-sync-check.mjs`），当前已对齐上游 `1.8.1` 的 **173 个 `window.kimiDesktop` IPC 成员**（`windowBridge` 31、`releaseBridge` 23、`systemBridge` 36、`browserBridge` 83），并配套 **320 项 Vitest 契约/主题测试 + 41 项 Rust 单元测试**（当前实测）。
+- 内置 `oxc-parser` 静态契约守门脚本（`tools/upstream-sync-check.mjs`），当前已对齐上游 `1.9.0` 的 **173 个 `window.kimiDesktop` IPC 成员**（`windowBridge` 31、`releaseBridge` 23、`systemBridge` 36、`browserBridge` 83），并配套 **320 项 Vitest 契约/主题测试 + 41 项 Rust 单元测试**（当前实测）。
 - 详见上游同步手册：[UPSTREAM_SYNC.md](./UPSTREAM_SYNC.md)。
 
 ---
 
 ## 快速开始
 
-**最终用户**：下载 `Kimi-Code-WinRS-v1.8.1-prism-sonata-win-x64.zip`，解压后直接双击 `kimi-code-win-rs.exe` 即可。ZIP 已内置 `node.exe`（Node.js v24.16.0），无需单独安装 Node.js，只需系统自带 WebView2 Runtime（Windows 11 通常已包含）。
+**最终用户**：下载 `Kimi-Code-WinRS-v1.9.0-prism-sonata-win-x64.zip`，解压后直接双击 `kimi-code-win-rs.exe` 即可。ZIP 已内置 `node.exe`（Node.js v24.16.0），无需单独安装 Node.js，只需系统自带 WebView2 Runtime（Windows 11 通常已包含）。
 
 **构建者**前置要求：Windows 10/11、Node.js >= 24.16、pnpm 10、Rust toolchain（`x86_64-pc-windows-msvc`）与 VS Build Tools。
 
@@ -86,7 +86,7 @@ node apps/desktop-win-rs/winrs.mjs build:rust:release
 
 # 4. 打包便携 ZIP：自动构建三件套；Node.js 只下载一次并缓存，
 #    把 node.exe 直接放进 ZIP 根目录，输出 ZIP / SHA256SUMS / RELEASE_NOTES
-#    输出：apps/desktop-win-rs/dist/release-bundle/win-rs-v1.8.1-prism-sonata/
+#    输出：apps/desktop-win-rs/dist/release-bundle/win-rs-v1.9.0-prism-sonata/
 node apps/desktop-win-rs/winrs.mjs package
 
 # 仅重新打包（复用已有构建产物与 Node 缓存，不重新下载 Node.js）

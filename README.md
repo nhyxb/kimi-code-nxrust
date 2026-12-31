@@ -2,12 +2,12 @@
 
 **[nxrust 使用指南](https://nhyxb.github.io/kimi-code-nxrust/)** · [下载 Windows 便携版](https://github.com/nhyxb/kimi-code-nxrust/releases/latest) · [Kimi Code 官方文档](https://moonshotai.github.io/kimi-code/zh/)
 
-> **Windows Rust 重构版 (`desktop-win-rs`) · 已同步上游 `v1.8.1`**：本 Fork 在 `apps/desktop-win-rs/` 中使用 **Rust + Tauri v2 + WebView2 + 原生 Win32 API（DWM Mica/Acrylic、Job Object、ConPTY、截屏枚举）** 重构了 Kimi Code Desktop Windows 客户端，并深度定制了融入 Kimi 娘多场景交互的 **「Prism Sonata（棱镜奏鸣曲）」** 主题（双乐章 + 棱镜光谱折射 + 钢琴键微交互 + 星月五线谱动态画布 + 主题工坊 `Alt+Shift+T`）。
+> **Windows Rust 重构版 (`desktop-win-rs`) · 已同步上游 `v1.9.0`**：本 Fork 在 `apps/desktop-win-rs/` 中使用 **Rust + Tauri v2 + WebView2 + 原生 Win32 API（DWM Mica/Acrylic、Job Object、ConPTY、截屏枚举）** 重构了 Kimi Code Desktop Windows 客户端，并深度定制了融入 Kimi 娘多场景交互的 **「Prism Sonata（棱镜奏鸣曲）」** 主题（双乐章 + 棱镜光谱折射 + 钢琴键微交互 + 星月五线谱动态画布 + 主题工坊 `Alt+Shift+T`）。
 >
-> **`v1.8.1` 更新**：
-> - 同步上游 `kimi-code-desktop@1.8.1` 及 `main` 后续更新，`window.kimiDesktop` IPC 契约 **173/173** 全部对齐（新增 `saveFile`、`openRemoteInApp`、`whenServerReachable`、`openPrPreviewWindow` 等能力），原有「帮我审批」「连接 WSL」「关闭上游遥测」「子智能体管理」等 Fork 增强全部保留。
-> - **免安装 Node.js 的便携包**：打包时只下载一次官方 Node.js v24.16.0 并缓存，将 `node.exe` 直接放入 ZIP；解压后双击 `kimi-code-win-rs.exe` 即可使用，无需另装 Node.js。
-> - **内置 `winrs-theme-pack` 主题技能**：便携包自带 `skills/winrs-theme-pack/`，任意项目中可直接用 `/skill:winrs-theme-pack` 制作、校验与导出主题包。
+> **`v1.9.0` 更新**：
+> - 同步上游 `kimi-code-desktop@1.9.0`（合并 121 个上游提交），`window.kimiDesktop` IPC 契约 **173/173** 全部对齐；「帮我审批」「连接 WSL」「关闭上游遥测」「子智能体管理」等 Fork 增强全部保留，并适配上游新版设置面板组件（`SettingsSection` / `SettingsRow` / `SettingsSubpage`）。
+> - 自动继承上游 1.9.0 的 Prompt Prediction 转正（TUI / Web / 桌面默认开启）、设置界面新视觉、Changes 面板定位、浏览器快照与 overlay 模型更新、worktree 分组默认折叠等改进；KAP 契约摘要更新为 `859fb321…`（apiLevel 2）。
+> - 继续内置免安装 Node.js v24.16.0 便携包与 `winrs-theme-pack` 主题技能（`skills/winrs-theme-pack/`）；发行标签与压缩包升级为 `v1.9.0`。
 >
 > **`v1.8.0` 起新增能力**：
 > - **「帮我审批（Approve for me）」**：AI 模型审核工具与命令权限，审批模型默认继承当前会话模型（也可手动指定）；无法确认的操作会被直接拒绝并告知主智能体，由它尝试其他方案或稍后再向你请求授权。桌面端权限选择器与 **设置 → 智能体与会话** 均可开启并自动同步到已连接的 WSL / SSH 主机，CLI 支持 `kimi --approve-for-me`。

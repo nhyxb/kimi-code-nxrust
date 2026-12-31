@@ -1,14 +1,14 @@
 # 安装 Windows 便携版
 
-在 Windows 10 或 11 x64 上安装 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。Windows 11 通常已有 WebView2。WinRS v1.8.1 便携包已内置 Node.js v24.16.0（`node.exe`），**不需要另行安装 Node.js**。
+在 Windows 10 或 11 x64 上安装 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。Windows 11 通常已有 WebView2。WinRS v1.9.0 便携包已内置 Node.js v24.16.0（`node.exe`），**不需要另行安装 Node.js**。
 
 ## 下载并校验
 
-1. 打开 [WinRS v1.8.1 发行页](https://github.com/nhyxb/kimi-code-nxrust/releases/tag/win-rs-v1.8.1-prism-sonata)。在 **Assets** 下下载 `Kimi-Code-WinRS-v1.8.1-prism-sonata-win-x64.zip` 和 `SHA256SUMS.txt`。不要下载 **Source code**。
+1. 打开 [WinRS v1.9.0 发行页](https://github.com/nhyxb/kimi-code-nxrust/releases/tag/win-rs-v1.9.0-prism-sonata)。在 **Assets** 下下载 `Kimi-Code-WinRS-v1.9.0-prism-sonata-win-x64.zip` 和 `SHA256SUMS.txt`。不要下载 **Source code**。
 2. 在下载目录打开 PowerShell，校验压缩包：
 
    ```powershell
-   Get-FileHash .\Kimi-Code-WinRS-v1.8.1-prism-sonata-win-x64.zip -Algorithm SHA256
+   Get-FileHash .\Kimi-Code-WinRS-v1.9.0-prism-sonata-win-x64.zip -Algorithm SHA256
    Get-Content .\SHA256SUMS.txt
    ```
 

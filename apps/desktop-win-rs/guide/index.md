@@ -1,6 +1,6 @@
 # nxrust Windows 桌面版指南
 
-nxrust 用 Rust、Tauri 和 WebView2 实现 Kimi Code 的 Windows 桌面客户端。这里介绍 WinRS v1.8.1 与官方版的差异。
+nxrust 用 Rust、Tauri 和 WebView2 实现 Kimi Code 的 Windows 桌面客户端。这里介绍 WinRS v1.9.0 与官方版的差异。
 
 第一次使用？先[安装 Windows 便携版](./install.md)（便携包已内置 `node.exe`，无需另装 Node.js）。登录、模型配置、会话、技能和 MCP 的通用用法见 [Kimi Code 官方文档](https://moonshotai.github.io/kimi-code/zh/)。
 

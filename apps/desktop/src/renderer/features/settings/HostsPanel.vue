@@ -702,8 +702,8 @@ void loadWsl();
               <span class="re-host-copy">
                 <span class="re-row-name">
                   {{ distro.name }}
-                  <Badge v-if="distro.isDefault" variant="neutral" size="sm">{{ t('settings.hosts.wslDefaultBadge') }}</Badge>
-                  <Badge variant="neutral" size="sm">WSL {{ distro.version }}</Badge>
+                  <Badge v-if="distro.isDefault" tone="neutral" size="sm">{{ t('settings.hosts.wslDefaultBadge') }}</Badge>
+                  <Badge tone="neutral" size="sm">WSL {{ distro.version }}</Badge>
                 </span>
                 <span class="re-host-target">
                   <StatusLabel :status="distro.state.toLowerCase() === 'running' ? 'success' : 'muted'" :label="`${distro.state} · wsl://${distro.name}`" />
@@ -781,7 +781,7 @@ void loadWsl();
               <span class="re-row-copy">
                 <span class="re-row-title">
                   <span class="re-row-name">{{ hostDisplayName(row) }}</span>
-                  <Badge v-if="isWslHost(row.host)" variant="neutral" size="sm">{{ t('settings.hosts.wslBadge') }}</Badge>
+                  <Badge v-if="isWslHost(row.host)" tone="neutral" size="sm">{{ t('settings.hosts.wslBadge') }}</Badge>
                   <StatusLabel class="re-row-status" :class="`re-row-status--${statusKey(row)}`" :status="rowStatus(row)" :label="statusLabel(row)" />
                 </span>
                 <span class="re-row-sub">

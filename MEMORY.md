@@ -1,9 +1,16 @@
 # Project Memory (`kimi-code-nxrust`)
 
-## Current Baseline (v1.8.1)
+## Current Baseline (v1.9.0)
 
-- Synced with upstream `MoonshotAI/kimi-code` `main` (`kimi-code-desktop@1.8.1`, `@moonshot-ai/agent-core-v2@0.10.1`, `@moonshot-ai/kap-server@0.7.0`, `@moonshot-ai/kimi-code@2.11.1`); merge commit `1d5c565ce1` merged `upstream/main` (`3997cc0b35`).
-- `apps/desktop-win-rs` aligned to `1.8.1` with 173/173 upstream `window.kimiDesktop` IPC bridge members verified (`windowBridge` 31, `releaseBridge` 23, `systemBridge` 36, `browserBridge` 83).
+- Synced with upstream `MoonshotAI/kimi-code` tag `kimi-code-desktop@1.9.0` (`e5169a94aa`, 121 commits; base `3997cc0b35`); merge commit `6b42ab4c3b`. Package versions: `kimi-code-desktop@1.9.0`, `@moonshot-ai/agent-core-v2@0.11.0`, `@moonshot-ai/kap-server@0.8.0`, `@moonshot-ai/kimi-code@2.12.0`.
+- `apps/desktop-win-rs` aligned to `1.9.0` with 173/173 upstream `window.kimiDesktop` IPC bridge members verified (`windowBridge` 31, `releaseBridge` 23, `systemBridge` 36, `browserBridge` 83).
+
+## Upstream 1.9.0 Sync (2026-12-31)
+
+- Merge commit `6b42ab4c3b` merged `kimi-code-desktop@1.9.0`; conflicts: Sidebar, HostsPanel, AgentPanel, GeneralPanel, mappers.test, hostsPanel.test, en/zh config-files docs, KAP contract/sshKapBridge/apiSurface, kap.json. Fork enhancements re-ported to new `SettingsSection` / `SettingsRow` / `SettingsSubpage` settings UI; `sshKapBridge` merges upstream SSH remote-bin discovery/cache with fork WSL transport (WSL skips SSH discovery). KAP `apiSurface` digest is now `859fb321…` (apiLevel 2).
+- `UNDECLARED_READS` in `scripts/select-vitest-targets.mjs` registers `apps/desktop/src/shared/{browser,browser-data,browser-sites,quit-confirm}.ts` → `apps/desktop-win-rs/tests/bridge-contract.test.ts`.
+- Deliberate skips: Electron main utility process (#7474) not ported (Win-RS keeps its sidecar); #7476 editor registry batching/miss cache not applicable to Win-RS `openRemoteInApp` (no editor lookup; Rust `open_in.rs` has no `reg query` subprocess).
+- Verification: `winrs.mjs check:all` green (173/173 sync, tsc, 320 Vitest, 41 Rust tests, clippy); `winrs.mjs build` & `build:rust` pass; `pnpm lint` 26 checks pass; `UNDECLARED_READS` test passes; fork backend tests 110 passed; `apiSurface` 4/4.
 
 ## Release 1.8.1 & Node Bundling (2026-12-28)
 

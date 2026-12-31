@@ -471,7 +471,7 @@ export class SshKapBridge {
     const bin = await this.remoteBinToUse();
     const fresh = this.freshProbeResult;
     this.freshProbeResult = undefined;
-    if (fresh?.bin === bin && checkBootstrapOutput(fresh.stdout, bin)) return;
+    if (fresh !== undefined && fresh.bin === bin && checkBootstrapOutput(fresh.stdout, bin)) return;
     const spec = this.transportSpec('server ensure-daemon --probe', bin);
     const result = await this.collect(spec.program, spec.args, VERSION_TIMEOUT_MS, spec.isWsl);
     if (checkBootstrapOutput(result.stdout, bin)) return;

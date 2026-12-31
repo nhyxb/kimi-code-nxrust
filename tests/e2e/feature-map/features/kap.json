@@ -174,10 +174,10 @@
     {"id": "K174", "feature": "列出技能目录内的文件与文件夹（内置技能返回单个 SKILL.md）", "surfaces": ["kap"], "risk": "P1", "sources": ["kap:GET /api/v1/skills:files"], "tests": ["packages/kap-server/test/skills.test.ts"]},
     {"id": "K175", "feature": "读取技能目录内的单个文件（限制在目录内、最大 2 MiB、二进制返回 base64）", "surfaces": ["kap"], "risk": "P1", "sources": ["kap:GET /api/v1/skills:file"], "tests": ["packages/kap-server/test/skills.test.ts"]},
     {"id": "K176", "feature": "从磁盘重新加载已安装插件", "surfaces": ["kap"], "risk": "P1", "sources": ["kap:POST /api/v1/plugins{reload}"], "tests": ["packages/kap-server/test/plugins.test.ts"]},
-    {"id": "K193", "feature": "列出本机可连接的 WSL 发行版及其状态与默认标记", "surfaces": ["kap"], "risk": "P1", "sources": ["kap:GET /api/v1/hosts:wsl-distros"], "tests": ["packages/kap-server/test/wslHosts.test.ts"]},,
-    {"id": "K194", "feature": "列出用户级自定义子智能体配置文件", "surfaces": ["kap"], "risk": "P1", "sources": ["kap:GET /api/v1/agent-profiles"], "tests": ["packages/kap-server/test/agentProfiles.test.ts"]},,
-    {"id": "K195", "feature": "创建用户级自定义子智能体", "surfaces": ["kap"], "risk": "P1", "sources": ["kap:POST /api/v1/agent-profiles"], "tests": ["packages/kap-server/test/agentProfiles.test.ts"]},,
-    {"id": "K196", "feature": "读取、更新或删除用户级自定义子智能体", "surfaces": ["kap"], "risk": "P1", "sources": ["kap:GET /api/v1/agent-profiles/{name}", "kap:PUT /api/v1/agent-profiles/{name}", "kap:DELETE /api/v1/agent-profiles/{name}"], "tests": ["packages/kap-server/test/agentProfiles.test.ts"]},,
+    {"id": "K193", "feature": "列出本机可连接的 WSL 发行版及其状态与默认标记", "surfaces": ["kap"], "risk": "P1", "sources": ["kap:GET /api/v1/hosts:wsl-distros"], "tests": ["packages/kap-server/test/wslHosts.test.ts"]},
+    {"id": "K194", "feature": "列出用户级自定义子智能体配置文件", "surfaces": ["kap"], "risk": "P1", "sources": ["kap:GET /api/v1/agent-profiles"], "tests": ["packages/kap-server/test/agentProfiles.test.ts"]},
+    {"id": "K195", "feature": "创建用户级自定义子智能体", "surfaces": ["kap"], "risk": "P1", "sources": ["kap:POST /api/v1/agent-profiles"], "tests": ["packages/kap-server/test/agentProfiles.test.ts"]},
+    {"id": "K196", "feature": "读取、更新或删除用户级自定义子智能体", "surfaces": ["kap"], "risk": "P1", "sources": ["kap:GET /api/v1/agent-profiles/{name}", "kap:PUT /api/v1/agent-profiles/{name}", "kap:DELETE /api/v1/agent-profiles/{name}"], "tests": ["packages/kap-server/test/agentProfiles.test.ts"]},
     {"id": "K197", "feature": "重新加载已加载工作区的用户级子智能体配置", "surfaces": ["kap"], "risk": "P2", "sources": ["kap:POST /api/v1/agent-profiles{refresh}"], "tests": ["packages/kap-server/test/agentProfiles.test.ts"]}
   ]
 }

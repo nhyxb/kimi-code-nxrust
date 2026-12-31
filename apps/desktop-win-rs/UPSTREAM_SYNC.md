@@ -1,6 +1,6 @@
 # 上游同步指南 (`UPSTREAM_SYNC.md`)
 
-本重构版以 `apps/desktop-win-rs/` 为主体隔离新增与定制代码，**当前已同步上游 `1.8.1`（合并 `upstream/main`，包含 1.8.1 发布及后续主干更新），173 个 `window.kimiDesktop` IPC 桥成员全部对齐**。为补齐上游尚未提供的跨端能力，另有一小组**刻意跨包增强**，集中列在下方清单中；未来合并上游时按项保留即可，其余上游代码可放心跟随。
+本重构版以 `apps/desktop-win-rs/` 为主体隔离新增与定制代码，**当前已同步上游 `1.9.0`（`kimi-code-desktop@1.9.0`，173 个 `window.kimiDesktop` IPC 桥成员全部对齐）**。为补齐上游尚未提供的跨端能力，另有一小组**刻意跨包增强**，集中列在下方清单中；未来合并上游时按项保留即可，其余上游代码可放心跟随。
 
 ## 当前同步基线
 
@@ -12,9 +12,23 @@
 | `browserBridge` | 83 | 83/83 |
 | **合计** | **173** | **173/173** |
 
-- 版本：`apps/desktop/package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`apps/desktop-win-rs/package.json` 均为 `1.8.1`。
+- 版本：`apps/desktop/package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`apps/desktop-win-rs/package.json` 均为 `1.9.0`。
 - 守门：`node apps/desktop-win-rs/winrs.mjs sync:check` 输出 `ALL CLEAR (173 upstream IPC bridge members verified)`。
-- 上游包版本：`kimi-code-desktop@1.8.1`、`@moonshot-ai/agent-core-v2@0.10.1`、`@moonshot-ai/kap-server@0.7.0`、`@moonshot-ai/kimi-code@2.11.1`。
+- 上游包版本：`kimi-code-desktop@1.9.0`、`@moonshot-ai/agent-core-v2@0.11.0`、`@moonshot-ai/kap-server@0.8.0`、`@moonshot-ai/kimi-code@2.12.0`。
+
+## 1.9.0 同步记录（2026-12-31）
+
+- 合并提交 `6b42ab4c3b` 同步上游 tag `kimi-code-desktop@1.9.0`（`e5169a94aa`，含 121 个上游提交；共同基点 `3997cc0b35`）。
+- 上游变更与冲突处理：
+  - `apps/desktop/src/shared/` 仅 3 处小改（`browser-automation.ts` 新增 `partialScanNotice`、`browser-overlay-model.ts` 新增 `fold`、`track-events.ts` 调整设置键并新增扩展管理与 MCP 测试埋点），Win-RS 渲染层与 Sidecar 自动继承。
+  - 设置面板重构（`SettingsSection` / `SettingsRow` / `SettingsSubpage`）导致 `HostsPanel.vue`、`AgentPanel.vue`、`GeneralPanel.vue` 冲突：以上游结构为底重放 WSL 连接（页签、发行版选择、刷新、徽标、「连接 WSL」入口）、帮我审批（开关 + 审批模型选择，保留 `configSaving` 禁用态）与关闭上游遥测（即时开关 + 配置联动），并保留上游新增的远程 `remoteBin` 高级表单。
+  - `Sidebar.vue` 合并保留子智能体入口与上游「搜索按最近使用排序」；`tests/renderer/core/mappers.test.ts` 同时保留 `auto_review` 与 `prompt_prediction` 用例；`hostsPanel.test.ts` 适配新 `.re-list` 行结构。
+  - `packages/kap-server/src/services/hosts/sshKapBridge.ts` 合并上游 SSH 远端二进制批量探测/版本择优/缓存（`remoteBinToUse`、`resolveRemoteBin`、`freshProbeResult`）与 Fork WSL 传输层（`transportSpec(subcommand, bin?)`、UTF-16LE 输出解码、`windowsHide`）；WSL 路径跳过 SSH 发现脚本，继续通过 `wslKimiShellCommand` 自动发现。
+  - 中英文 `docs/configuration/config-files.md` 合并上游只读 MCP / 浏览器免复核说明与 Fork 全量直拒复核说明。
+  - 契约文件 `packages/kap-server/schema/{contract.txt,openapi.json,asyncapi.json}` 通过 `pnpm qa:refresh schema` 重生成，`apiSurface.test.ts` 摘要更新为 `859fb32169372b42583edd6a98f3f3d4c19ea81314c0ec3f49694c00b9df6dbc`（apiLevel 保持 2）。`tests/e2e/feature-map/features/kap.json` 采用上游移除隐藏路由后的列表并保留 Fork K193–K197。
+  - `scripts/select-vitest-targets.mjs` 的 `UNDECLARED_READS` 登记 `apps/desktop/src/shared/{browser,browser-data,browser-sites,quit-confirm}.ts` → `apps/desktop-win-rs/tests/bridge-contract.test.ts`，CI 校验保持通过。
+- 边界决定：不移植 Electron 主进程 utility process（#7474），Win-RS 继续使用自身 Sidecar；评估后跳过 #7476（Windows 单进程查找编辑器与未命中缓存），因 Win-RS `openRemoteInApp` 仅构造远程 URL，不查询本机编辑器，Rust `win32/open_in.rs` 亦无 `reg query` 子进程探测。
+- 验证：`winrs.mjs check:all` 全绿（173/173 sync、tsc、320 Vitest、41 Rust tests、clippy），`winrs.mjs build` 与 `build:rust` 通过，`pnpm lint` 26 项检查通过，Fork 后端定向测试 110 项通过，`UNDECLARED_READS` 测试 20 通过。
 
 ## 1.8.1 同步记录（2026-12-28）
 
@@ -56,7 +70,7 @@
 
 ### 3. 桌面渲染层：设置 / Composer / 主机 / WS 镜像
 
-- 设置（1.8.1 上游已拆分面板）：`features/settings/panels/AgentPanel.vue` 提供「帮我审批」开关与审批模型选择（`inherit` 或指定模型）；`GeneralPanel.vue` 提供「关闭上游遥测」即时开关；`LabPanel.vue` 让实验性 `auto_review` 与 `autoReview.enabled` 配置联动；`components/settings/SettingsDialog.vue` 仅负责向面板传递 `configSaving` 与 `updateConfig`。
+- 设置（1.8.1 拆分面板，1.9.0 迁至 `SettingsSection` / `SettingsRow`）：`features/settings/panels/AgentPanel.vue` 提供「帮我审批」开关与审批模型选择（`inherit` 或指定模型）；`GeneralPanel.vue` 提供「关闭上游遥测」即时开关；`LabPanel.vue` 让实验性 `auto_review` 与 `autoReview.enabled` 配置联动；`components/settings/SettingsDialog.vue` 仅负责向面板传递 `configSaving` 与 `updateConfig`。
 - `features/composer/ComposerToolbar.vue`（1.8.1 起从 `Composer.vue` 提取）：权限选择器新增 `approve-for-me` 选项，选择时切换到 `yolo` 并启用 `autoReview`，切换离开时同步关闭。
 - `features/settings/HostsPanel.vue`：新增「连接 WSL」页签，自动加载并列出本机 WSL 发行版，一键写入 `wsl://<distro>`。
 - `client/stores/config.ts`、`client/stores/hosts.ts`、`client/testing/fakeKimiWebApi.ts`：`autoReview` 配置与 WSL 列表 / 主机路由的渲染层状态与测试替身。
